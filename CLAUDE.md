@@ -13,7 +13,7 @@ Setup/config steps for humans: see README.md.
 - Run locally: `make uvicorn` (uvicorn main:app, 5 workers)
 - Docker: `make run`
 - Regenerate requirements.txt: `make freeze`, then remove `orjson` line.
-- No tests and no linter yet.
+- Tests: `poetry run pytest` (tests/, external deps stubbed in tests/conftest.py). No linter yet.
 
 ## Layout
 - main.py: FastAPI app, `/webhook` endpoint, handlers (ban new members by name regex; count repeated phrases).
