@@ -13,9 +13,9 @@ save groups/chats from spam-accounts.
 Settings are stored per chat.
 
 ## Technical info:
-1. Database - Firebase Realtime Database
+1. Database - AWS DynamoDB
 2. Telegram API Client - `python-telegram-bot` 22.8
-3. Web server - FastAPI, Python 3.14
+3. Runtime - AWS Lambda (container image), Python 3.14
 
 ## How to configure:
 1. Telegram:
@@ -32,29 +32,19 @@ greylist_phrase_show - Show already configured phrases with set limits which wil
 greylist_phrase_remove - Remove phrase from list of checked phrases. Example: /greylist_phrase_remove visit my channel
 ```
 
-2. Firebase:
-- 2.1. Create project on Firebase.
-- 2.2. Add Realtime Database. Save its URL (i'll call it DATABASE_URL).
-- 2.3. Configure Realtime Database **Rules** (tab) like this:
-```
-{
-  "rules": {
-    ".read": false,
-    ".write": false
-  }
-}
-```
-- 2.4. On Firebase project settings page, open **Service accounts** and click **Generate new private key**.
-- 2.5. The downloaded JSON is the service account certificate (i'll call it FIREBASE_CERTIFICATE). Keep it secret.
+2. AWS:
+- 2.1. Create DynamoDB table (default name `anti-spam-bot`, i'll call it TABLE_NAME) with partition key `chat` (String).
+- 2.2. Create ECR repository for the bot image.
+- 2.3. Create Lambda function from container image with env vars **TELEGRAM_TOKEN** and **TABLE_NAME**.
+  Its execution role needs `dynamodb:GetItem` and `dynamodb:PutItem` on the table.
+- 2.4. Add Function URL to the Lambda (auth type `NONE`), or put API Gateway HTTP API in front of it.
 
 ## How to Run:
 1. Add your bot into your group as administrator with permission to ban users.
 2. Clone this repo to your machine.
-3. Create file `constants.py` in this folder with your **TELEGRAM_TOKEN**,
-   **FIREBASE_CERTIFICATE** (as a dict) and **DATABASE_URL**. (examples are in `constants.base.py`)
-4. Install dependencies: `poetry install` (or `pip install -r requirements.txt`).
-5. Run server: `make uvicorn` (or `uvicorn main:app --host 0.0.0.0`).
-   Docker: `make run`.
-6. Expose the server over public HTTPS and set the webhook:
-   `https://api.telegram.org/bot<TELEGRAM_TOKEN>/setWebhook?url=https://<your-host>/webhook`
-7. Enjoy!
+3. Install dependencies: `poetry install`.
+4. Build image: `make build`. Push it to ECR and point the Lambda to it.
+   Local test with Lambda emulator: `make run` (needs TELEGRAM_TOKEN, TABLE_NAME, AWS_* in env).
+5. Set the webhook to the Function URL:
+   `https://api.telegram.org/bot<TELEGRAM_TOKEN>/setWebhook?url=<function-url>`
+6. Enjoy!

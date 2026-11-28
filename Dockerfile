@@ -1,14 +1,8 @@
-FROM python:3.14-bookworm
-ARG POETRY_VERSION=2.5.2
-RUN python -m venv /opt/poetry && /opt/poetry/bin/pip install -q poetry==$POETRY_VERSION
-ENV POETRY_VIRTUALENVS_IN_PROJECT=true
+FROM public.ecr.aws/lambda/python:3.14
 
-RUN mkdir project
-COPY pyproject.toml poetry.lock project/
-WORKDIR ./project
+COPY requirements.txt ${LAMBDA_TASK_ROOT}/
+RUN pip install --no-cache-dir -r ${LAMBDA_TASK_ROOT}/requirements.txt --target ${LAMBDA_TASK_ROOT}
 
-RUN /opt/poetry/bin/poetry sync --only main
+COPY main.py commands.py storage.py config.py ${LAMBDA_TASK_ROOT}/
 
-COPY . .
-
-EXPOSE 8000
+CMD ["main.lambda_handler"]

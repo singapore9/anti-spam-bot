@@ -1,46 +1,44 @@
 # anti-spam-bot
 
-Telegram anti-spam bot (@SilenceKeeperBot). FastAPI webhook + python-telegram-bot + Firebase Realtime DB.
+Telegram anti-spam bot (@SilenceKeeperBot). AWS Lambda webhook + python-telegram-bot + DynamoDB.
 Setup/config steps for humans: see README.md.
 
 ## Stack
 - Python 3.14
 - python-telegram-bot 22.x (async API).
-- FastAPI, firebase-admin 7.x. Deps managed by poetry; requirements.txt is generated.
+- boto3, pydantic. Deps managed by poetry; requirements.txt is generated (Lambda image installs from it).
 
 ## Commands
 - Install: `poetry install`
-- Run locally: `make uvicorn` (uvicorn main:app, 5 workers)
-- Docker: `make run`
+- Build Lambda image: `make build`
+- Run locally in Lambda emulator: `make run` (env: TELEGRAM_TOKEN, TABLE_NAME, AWS_*)
 - Regenerate requirements.txt: `make freeze`, then remove `orjson` line.
-- Tests: `poetry run pytest` (tests/, external deps stubbed in tests/conftest.py). No linter yet.
+- Tests: `poetry run pytest` (tests/, external deps stubbed in tests/conftest.py).
+- Format: `poetry run black .`. Hooks: `poetry run pre-commit install` once; `poetry run pre-commit run --all-files` to check all.
 
 ## Layout
-- main.py: FastAPI app, `/webhook` endpoint, handlers (ban new members by name regex; count repeated phrases).
-- commands.py: admin commands (/users_pattern_*, /greylist_phrase_*).
-- firebase.py: all DB access. DB tree: `/{bot_id}/{chat_id}/{greylist|block_user_patterns|users}`.
-- constants.py: secrets (TELEGRAM_TOKEN, FIREBASE_CERTIFICATE, DATABASE_URL). Gitignored. Template: constants.base.py.
+- main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases).
+- commands.py: admin commands; names only in `COMMANDS` dict (main.py registers from it).
+- storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser` (base `ChatItem` loads/saves the chat item). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`).
+- config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME). Read env only here.
 
 ## Gotchas
-- Importing firebase.py initializes Firebase at import time; needs real constants.py.
-- Several uvicorn workers: never keep state in memory, always in Firebase.
-- Settings are per chat; always key by bot_id + chat_id.
+- Importing storage.py creates boto3 table at import time; needs AWS region in env.
+- Many Lambda containers run in parallel: never keep state in memory, always in DynamoDB.
+- Chat item is read-modify-write, last writer wins.
+- lambda_handler always returns 200, else Telegram redelivers the update.
+- Settings are per chat; key is chat_id only. One bot per table: never point two bots at one TABLE_NAME.
 - Phrase match = whole message, case-insensitive; other message resets counter.
 
 ## Rules
-- Never read, print, or commit constants.py or Firebase certificate.
-- Keep DB access inside firebase.py.
+- Never read, print, or commit secrets (TELEGRAM_TOKEN, AWS keys).
+- Keep DB access inside storage.py.
 - Update README.md command list when adding/changing bot commands.
 
-## Deploy (AWS EC2 or own server, Docker)
-Same on EC2 and any host with Docker. Uses Makefile:
-1. `git clone`, put real `constants.py` in repo root.
-2. `make run`: builds image, opens bash inside container (port 8000 published).
-3. Inside container: `make uvicorn` (starts server from in-container .venv).
-4. Detach without stopping: Ctrl-P Ctrl-Q.
-5. Public HTTPS + setWebhook: see README "How to Run" step 6. EC2: open port in security group.
-- `make run` has no `-d`/`--restart`: server stops if container exits or host reboots.
-- `COPY . .` bakes constants.py into image. Never push image to a public registry.
+## Deploy (AWS Lambda)
+1. `make build`, push image to ECR, update Lambda to new image.
+2. Lambda env: TELEGRAM_TOKEN, TABLE_NAME. Role: dynamodb GetItem/PutItem on table.
+3. Webhook URL = Lambda Function URL. See README "How to Run".
 
 ## Commit messages
 - English, one line, imperative mood, capitalized, no trailing period, max ~50 chars.
