@@ -45,6 +45,14 @@ async def test_unrelated_message_clears_count(greylist, user, make_update, conte
     assert user.score() == UserScore(phrase="spam", count=1)
 
 
+async def test_counting_phrase_sends_no_replies(greylist, make_update, context):
+    greylist.add("spam", 3)
+
+    for update in (make_update("spam"), make_update("spam")):
+        await main.calculate_messages(update, context)
+        update.message.reply_text.assert_not_awaited()
+
+
 async def test_new_member_matching_pattern_is_banned(patterns, make_update, context):
     patterns.add(r"Spam.*")
     members = [

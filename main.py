@@ -63,30 +63,14 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
 
     for pattern in grey_phrases:
         pattern_lower = pattern.lower()
-        await update.effective_message.reply_text(
-            f"We are checking this message ({text_lower}) with pattern: {pattern_lower}"
-        )
         if text_lower == pattern_lower:
             text_like_pattern = True
             specific_limit = grey_phrases_limits.get(pattern_lower, DEFAULT_LIMIT)
-
-            await update.effective_message.reply_text(
-                f"Limits: {grey_phrases_limits} ({specific_limit}), your score was: {count} ({type(count)}). Be careful!"
-            )
-            await update.effective_message.reply_text(
-                f"Latest phrase: {latest_pattern}, pattern: {pattern_lower}"
-            )
 
             if latest_pattern != pattern_lower:
                 count = 1
             else:
                 count += 1
-
-            if count > 1:
-                await update.effective_message.reply_text(
-                    f"1st step of refreshing info about you"
-                )
-                user.reset_score()
 
             if specific_limit <= count:
                 await context.bot.ban_chat_member(chat_id=chat_id, user_id=user_id)
