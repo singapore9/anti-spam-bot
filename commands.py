@@ -1,3 +1,5 @@
+import re
+
 from telegram import ChatMember, Update
 from telegram.ext import CallbackContext
 
@@ -69,6 +71,11 @@ async def users_pattern_add(update: Update, context: CallbackContext) -> None:
         return
 
     user_pattern = command_args[-1]
+    try:
+        re.compile(user_pattern)
+    except re.error as e:
+        await update.message.reply_text(f"Invalid regex: {e}")
+        return
     user_id = update.effective_message.from_user.id
 
     if user_pattern:

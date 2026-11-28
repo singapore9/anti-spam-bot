@@ -35,6 +35,7 @@ async def test_greylist_phrase_add(greylist, make_update, context, text, stored,
         (["/users_pattern_add"], "requires 1 argument"),
         ([r"/users_pattern_add \w+bot"], "was added"),
         ([r"/users_pattern_add \w+bot"] * 2, "already in list"),
+        (["/users_pattern_add ("], "Invalid regex"),
     ],
 )
 async def test_users_pattern_add(make_update, context, texts, reply):
