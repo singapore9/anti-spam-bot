@@ -33,7 +33,7 @@ async def check_and_ban_new_members(update: Update, context: CallbackContext) ->
             for pattern in block_user_patterns:
                 if re.fullmatch(pattern, full_name):
                     await update.effective_message.reply_text(f'ban for you: {full_name}')
-                    await context.bot.banChatMember(chat_id=chat_id, user_id=member_id)
+                    await context.bot.ban_chat_member(chat_id=chat_id, user_id=member_id)
                     break
         except Exception as e:
             await update.effective_message.reply_text(f'failed: {e}')
@@ -74,7 +74,7 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
                 del_user_info(bot_id, chat_id, user_id)
 
             if specific_limit <= count:
-                await context.bot.banChatMember(chat_id=chat_id, user_id=user_id)
+                await context.bot.ban_chat_member(chat_id=chat_id, user_id=user_id)
                 await update.effective_message.reply_text(f"I'm sorry (not). Your behaviour similar to spam-accounts, ban!")
             set_user_info(bot_id, chat_id, user_id, [pattern_lower, count])
             break

@@ -4,9 +4,9 @@ Telegram anti-spam bot (@SilenceKeeperBot). FastAPI webhook + python-telegram-bo
 Setup/config steps for humans: see README.md.
 
 ## Stack
-- Python 3.9 (keep code 3.9-compatible: no `match`, no `X | Y` types).
-- python-telegram-bot 20.0a2 (pre-release, async API). Check APIs against 20.0a2, not latest docs.
-- FastAPI, firebase-admin 5.x. Deps managed by poetry; requirements.txt is generated.
+- Python 3.14
+- python-telegram-bot 22.x (async API).
+- FastAPI, firebase-admin 7.x. Deps managed by poetry; requirements.txt is generated.
 
 ## Commands
 - Install: `poetry install`

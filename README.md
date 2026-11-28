@@ -14,9 +14,8 @@ Settings are stored per chat.
 
 ## Technical info:
 1. Database - Firebase Realtime Database
-2. Telegram API Client - `python-telegram-bot` 20.0a2
-3. Web server - FastAPI, Python 3.9
-4. Python 3.9
+2. Telegram API Client - `python-telegram-bot` 22.8
+3. Web server - FastAPI, Python 3.14
 
 ## How to configure:
 1. Telegram:
