@@ -9,8 +9,14 @@ import commands
 @pytest.fixture
 def db(monkeypatch):
     mocks = SimpleNamespace()
-    for name in ("get_chat_limits", "set_chat_limits", "del_chat_limits",
-                 "get_chat_users_patterns", "set_chat_users_patterns", "del_chat_users_patterns"):
+    for name in (
+        "get_chat_limits",
+        "set_chat_limits",
+        "del_chat_limits",
+        "get_chat_users_patterns",
+        "set_chat_users_patterns",
+        "del_chat_users_patterns",
+    ):
         mock = MagicMock(return_value=None)
         monkeypatch.setattr(commands, name, mock)
         setattr(mocks, name, mock)
@@ -18,16 +24,22 @@ def db(monkeypatch):
 
 
 def test_users_pattern_show_empty(db, run):
-    assert run(commands.users_pattern_show, "/users_pattern_show") == ["Patterns are:\n"]
+    assert run(commands.users_pattern_show, "/users_pattern_show") == [
+        "Patterns are:\n"
+    ]
 
 
 def test_users_pattern_show(db, run):
     db.get_chat_users_patterns.return_value = {"1": "a", "2": "b"}
-    assert run(commands.users_pattern_show, "/users_pattern_show") == ["Patterns are:\n...(a)...\n...(b)..."]
+    assert run(commands.users_pattern_show, "/users_pattern_show") == [
+        "Patterns are:\n...(a)...\n...(b)..."
+    ]
 
 
 def test_users_pattern_add_without_arg(db, run):
-    assert run(commands.users_pattern_add, "/users_pattern_add") == ["This command requires 1 argument"]
+    assert run(commands.users_pattern_add, "/users_pattern_add") == [
+        "This command requires 1 argument"
+    ]
     db.set_chat_users_patterns.assert_not_called()
 
 
@@ -50,10 +62,21 @@ def test_users_pattern_remove_existing(db, ids, run):
     db.del_chat_users_patterns.assert_called_once_with(ids.bot, ids.chat, "abc")
 
 
-@pytest.mark.parametrize("handler, text, delete", [
-    (commands.users_pattern_remove, "/users_pattern_remove abc", "del_chat_users_patterns"),
-    (commands.greylist_phrase_remove, "/greylist_phrase_remove spam", "del_chat_limits"),
-])
+@pytest.mark.parametrize(
+    "handler, text, delete",
+    [
+        (
+            commands.users_pattern_remove,
+            "/users_pattern_remove abc",
+            "del_chat_users_patterns",
+        ),
+        (
+            commands.greylist_phrase_remove,
+            "/greylist_phrase_remove spam",
+            "del_chat_limits",
+        ),
+    ],
+)
 def test_remove_missing(db, run, handler, text, delete):
     run(handler, text)
     getattr(db, delete).assert_not_called()
@@ -61,7 +84,9 @@ def test_remove_missing(db, run, handler, text, delete):
 
 def test_greylist_phrase_show(db, run):
     db.get_chat_limits.return_value = {"spam": 3}
-    assert run(commands.greylist_phrase_show, "/greylist_phrase_show") == ["Phrases are:\n...(spam) for 3 times..."]
+    assert run(commands.greylist_phrase_show, "/greylist_phrase_show") == [
+        "Phrases are:\n...(spam) for 3 times..."
+    ]
 
 
 def test_greylist_phrase_add(db, ids, run):
@@ -86,4 +111,3 @@ def test_greylist_phrase_remove_existing(db, ids, run):
     db.get_chat_limits.return_value = {"buy crypto": 3}
     run(commands.greylist_phrase_remove, "/greylist_phrase_remove buy crypto")
     db.del_chat_limits.assert_called_once_with(ids.bot, ids.chat, "buy crypto")
-

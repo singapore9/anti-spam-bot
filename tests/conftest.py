@@ -6,8 +6,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-for name in ("constants", "firebase_admin", "telegram", "telegram.ext",
-             "telegram.ext.filters", "fastapi"):
+for name in (
+    "constants",
+    "firebase_admin",
+    "telegram",
+    "telegram.ext",
+    "telegram.ext.filters",
+    "fastapi",
+):
     sys.modules[name] = MagicMock()
 sys.modules["firebase_admin"].db = SimpleNamespace(reference=None)
 
@@ -34,7 +40,9 @@ def ids():
 @pytest.fixture
 def store(monkeypatch):
     data = {}
-    monkeypatch.setattr(firebase.db, "reference", lambda path, app=None: FakeRef(data, path))
+    monkeypatch.setattr(
+        firebase.db, "reference", lambda path, app=None: FakeRef(data, path)
+    )
     return data
 
 
@@ -42,10 +50,16 @@ def store(monkeypatch):
 def run(ids):
     def run_handler(handler, text):
         message = SimpleNamespace(
-            text=text, chat_id=ids.chat, from_user=SimpleNamespace(id=ids.user), reply_text=AsyncMock(),
+            text=text,
+            chat_id=ids.chat,
+            from_user=SimpleNamespace(id=ids.user),
+            reply_text=AsyncMock(),
         )
         update = SimpleNamespace(effective_message=message, message=message)
-        context = SimpleNamespace(bot=SimpleNamespace(id=ids.bot, ban_chat_member=AsyncMock()))
+        context = SimpleNamespace(
+            bot=SimpleNamespace(id=ids.bot, ban_chat_member=AsyncMock())
+        )
         asyncio.run(handler(update, context))
         return [c.args[0] for c in message.reply_text.await_args_list]
+
     return run_handler

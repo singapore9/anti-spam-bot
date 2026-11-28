@@ -4,7 +4,6 @@ import firebase_admin
 from firebase_admin import db
 from constants import DATABASE_URL, FIREBASE_CERTIFICATE
 
-
 GREYLIST_KEY = "greylist"
 BLOCK_USERS_PATTERNS_KEY = "block_user_patterns"
 USERS_KEY = "users"
@@ -14,9 +13,7 @@ DEFAULT_LIMIT = 5
 
 
 cred_obj = firebase_admin.credentials.Certificate(FIREBASE_CERTIFICATE)
-default_app = firebase_admin.initialize_app(cred_obj, {
-    'databaseURL': DATABASE_URL
-})
+default_app = firebase_admin.initialize_app(cred_obj, {"databaseURL": DATABASE_URL})
 
 
 def get_bot_info(bot_id):
@@ -67,10 +64,7 @@ def set_chat_limits(bot_id, chat_id, phrase, count):
     elif chat_info:
         chat_info[GREYLIST_KEY] = {phrase: count}
     else:
-        chat_info = {
-            GREYLIST_KEY: {phrase: count},
-            USERS_KEY: None
-        }
+        chat_info = {GREYLIST_KEY: {phrase: count}, USERS_KEY: None}
     set_chat_info(bot_id, chat_id, chat_info)
     return
 
@@ -109,7 +103,9 @@ def set_chat_users_patterns(bot_id, chat_id, pattern):
 def del_chat_users_patterns(bot_id, chat_id, pattern):
     chat_info = get_chat_info(bot_id, chat_id)
     if chat_info and BLOCK_USERS_PATTERNS_KEY in chat_info:
-        timestamps = [ts for ts, p in chat_info[BLOCK_USERS_PATTERNS_KEY].items() if p == pattern]
+        timestamps = [
+            ts for ts, p in chat_info[BLOCK_USERS_PATTERNS_KEY].items() if p == pattern
+        ]
         for ts in timestamps:
             del chat_info[BLOCK_USERS_PATTERNS_KEY][ts]
         set_chat_info(bot_id, chat_id, chat_info)
@@ -140,7 +136,7 @@ def set_user_info(bot_id, chat_id, user_id, phrase_and_count):
     else:
         chat_info = {
             GREYLIST_KEY: {"phrase for test bot": DEFAULT_LIMIT},
-            USERS_KEY: {user_id: phrase_and_count}
+            USERS_KEY: {user_id: phrase_and_count},
         }
     set_chat_info(bot_id, chat_id, chat_info)
     return phrase_and_count
