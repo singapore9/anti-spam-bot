@@ -18,7 +18,7 @@ Setup/config steps for humans: see README.md.
 
 ## Layout
 - main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases).
-- commands.py: admin commands (/users_pattern_*, /greylist_phrase_*).
+- commands.py: admin commands; names only in `COMMANDS` dict (main.py registers from it).
 - storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser` (base `ChatItem` loads/saves the chat item). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`).
 - config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME). Read env only here.
 

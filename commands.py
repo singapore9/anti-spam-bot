@@ -118,3 +118,13 @@ async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
                 await update.message.reply_text(
                     f'Phrase "{phrase}" was added into greylist with limit as {count} repeats.'
                 )
+
+
+COMMANDS = {
+    "users_pattern_add": users_pattern_add,
+    "users_pattern_show": users_pattern_show,
+    "users_pattern_remove": users_pattern_remove,
+    "greylist_phrase_add": greylist_phrase_add,
+    "greylist_phrase_show": greylist_phrase_show,
+    "greylist_phrase_remove": greylist_phrase_remove,
+}

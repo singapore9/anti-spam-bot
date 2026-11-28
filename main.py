@@ -15,14 +15,7 @@ from telegram.ext import (
 from telegram.ext.filters import TEXT, COMMAND
 
 from config import TELEGRAM_TOKEN
-from commands import (
-    users_pattern_add,
-    users_pattern_show,
-    users_pattern_remove,
-    greylist_phrase_add,
-    greylist_phrase_show,
-    greylist_phrase_remove,
-)
+from commands import COMMANDS
 from storage import DEFAULT_LIMIT, ChatUser, Greylist, UserPatterns, UserScore
 
 logging.basicConfig(
@@ -115,26 +108,8 @@ def get_tg_application():
     tg_application.add_handler(
         MessageHandler(filters=TEXT & ~COMMAND, callback=filter_by_name_and_messages)
     )
-    tg_application.add_handler(CommandHandler("users_pattern_add", users_pattern_add))
-    tg_application.add_handler(CommandHandler("users_pattern_show", users_pattern_show))
-    tg_application.add_handler(
-        CommandHandler("users_pattern_remove", users_pattern_remove)
-    )
-    tg_application.add_handler(
-        CommandHandler("greylist_phrase_add", greylist_phrase_add)
-    )
-    tg_application.add_handler(
-        CommandHandler("greylist_phrase_show", greylist_phrase_show)
-    )
-    tg_application.add_handler(
-        CommandHandler("greylist_phrase_remove", greylist_phrase_remove)
-    )
-    # users_pattern_add "\s*\w\("
-    # users_pattern_show
-    # users_pattern_remove "\s*\w\s("
-    # greylist_phrase_add 5 hello
-    # greylist_phrase_show
-    # greylist_phrase_remove hello
+    for name, callback in COMMANDS.items():
+        tg_application.add_handler(CommandHandler(name, callback))
     return tg_application
 
 
