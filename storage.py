@@ -1,8 +1,9 @@
-import os
 import time
 
 import boto3
 from pydantic import BaseModel
+
+from config import TABLE_NAME
 
 DEFAULT_LIMIT = 5
 
@@ -22,9 +23,7 @@ class ChatInfo(BaseModel):
 
 
 class ChatItem:
-    table = boto3.resource("dynamodb").Table(
-        os.environ.get("TABLE_NAME", "anti-spam-bot")
-    )
+    table = boto3.resource("dynamodb").Table(TABLE_NAME)
 
     def __init__(self, chat_id):
         self.key = {"chat": str(chat_id)}

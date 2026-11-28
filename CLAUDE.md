@@ -20,7 +20,7 @@ Setup/config steps for humans: see README.md.
 - main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases).
 - commands.py: admin commands (/users_pattern_*, /greylist_phrase_*).
 - storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser` (base `ChatItem` loads/saves the chat item). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`).
-- Config: env vars TELEGRAM_TOKEN, TABLE_NAME.
+- config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME). Read env only here.
 
 ## Gotchas
 - Importing storage.py creates boto3 table at import time; needs AWS region in env.

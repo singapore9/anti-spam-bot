@@ -2,7 +2,6 @@ import asyncio
 import base64
 import json
 import logging
-import os
 import re
 
 from pydantic import BaseModel, Field
@@ -15,6 +14,7 @@ from telegram.ext import (
 )
 from telegram.ext.filters import TEXT, COMMAND
 
+from config import TELEGRAM_TOKEN
 from commands import (
     users_pattern_add,
     users_pattern_show,
@@ -111,7 +111,7 @@ async def filter_by_name_and_messages(update: Update, context: CallbackContext) 
 
 
 def get_tg_application():
-    tg_application = ApplicationBuilder().token(os.environ["TELEGRAM_TOKEN"]).build()
+    tg_application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     tg_application.add_handler(
         MessageHandler(filters=TEXT & ~COMMAND, callback=filter_by_name_and_messages)
     )

@@ -3,7 +3,7 @@ import os
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
-# Must be set before main/storage are imported: they read env at import time.
+# Must be set before config is imported: it reads env at import time.
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
 os.environ.setdefault("TELEGRAM_TOKEN", "123:abc")
 
