@@ -56,9 +56,6 @@ async def test_new_member_matching_pattern_is_banned(patterns, make_update, cont
     context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="known bug: TEXT & ~COMMAND filter drops join messages"
-)
 def test_join_message_reaches_message_handler():
     message = Message(
         message_id=1,
@@ -68,6 +65,16 @@ def test_join_message_reaches_message_handler():
     )
     handler = main.tg_application.handlers[0][0]
     assert handler.check_update(Update(update_id=1, message=message))
+
+
+async def test_join_does_not_reset_phrase_count(greylist, make_update, context):
+    greylist.add("spam", 2)
+    join = make_update(new_chat_members=[MagicMock(id=7, full_name="Alice")])
+    for update in (make_update("spam"), join, make_update("spam")):
+        await main.filter_by_name_and_messages(update, context)
+    context.bot.ban_chat_member.assert_awaited_once_with(
+        chat_id=CHAT_ID, user_id=USER_ID
+    )
 
 
 @pytest.fixture

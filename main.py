@@ -13,7 +13,7 @@ from telegram.ext import (
     MessageHandler,
     CommandHandler,
 )
-from telegram.ext.filters import TEXT, COMMAND
+from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
 from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
 from commands import COMMANDS
@@ -100,14 +100,19 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
 
 
 async def filter_by_name_and_messages(update: Update, context: CallbackContext) -> None:
-    await check_and_ban_new_members(update, context)
-    await calculate_messages(update, context)
+    if update.effective_message.new_chat_members:
+        await check_and_ban_new_members(update, context)
+    else:
+        await calculate_messages(update, context)
 
 
 def get_tg_application():
     tg_application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     tg_application.add_handler(
-        MessageHandler(filters=TEXT & ~COMMAND, callback=filter_by_name_and_messages)
+        MessageHandler(
+            filters=(TEXT & ~COMMAND) | StatusUpdate.NEW_CHAT_MEMBERS,
+            callback=filter_by_name_and_messages,
+        )
     )
     for name, callback in COMMANDS.items():
         tg_application.add_handler(CommandHandler(name, callback))
