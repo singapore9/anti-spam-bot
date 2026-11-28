@@ -78,15 +78,17 @@ def process(monkeypatch):
 
 
 PAYLOAD = {"update_id": 1}
+HEADERS = {"x-telegram-bot-api-secret-token": "secret"}
 
 
 @pytest.mark.parametrize(
     "event",
     [
-        {"body": json.dumps(PAYLOAD)},
+        {"body": json.dumps(PAYLOAD), "headers": HEADERS},
         {
             "body": base64.b64encode(json.dumps(PAYLOAD).encode()).decode(),
             "isBase64Encoded": True,
+            "headers": HEADERS,
         },
     ],
     ids=["plain", "base64"],
@@ -99,9 +101,9 @@ def test_handler_decodes_body(process, event):
 @pytest.mark.parametrize(
     "event",
     [
-        {"body": "not json"},
-        {"body": 123},
-        {"body": "e30=", "isBase64Encoded": "maybe"},
+        {"body": "not json", "headers": HEADERS},
+        {"body": 123, "headers": HEADERS},
+        {"body": "e30=", "isBase64Encoded": "maybe", "headers": HEADERS},
     ],
     ids=["bad-json", "non-string-body", "bad-flag"],
 )
@@ -112,11 +114,25 @@ def test_handler_answers_200_on_malformed_event(process, event):
 
 def test_handler_ignores_unrelated_event_fields(process):
     main.lambda_handler(
-        {"body": "{}", "headers": {"x": "y"}, "requestContext": {}}, None
+        {"body": "{}", "headers": {**HEADERS, "x": "y"}, "requestContext": {}}, None
     )
     process.assert_awaited_once_with({})
 
 
 def test_handler_answers_200_when_processing_fails(process):
     process.side_effect = RuntimeError("telegram down")
-    assert main.lambda_handler({"body": "{}"}, None) == {"statusCode": 200}
+    assert main.lambda_handler({"body": "{}", "headers": HEADERS}, None) == {
+        "statusCode": 200
+    }
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"x-telegram-bot-api-secret-token": "wrong"}],
+    ids=["missing", "wrong"],
+)
+def test_handler_rejects_bad_secret_token(process, headers):
+    assert main.lambda_handler({"body": "{}", "headers": headers}, None) == {
+        "statusCode": 200
+    }
+    process.assert_not_awaited()

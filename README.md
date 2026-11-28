@@ -35,7 +35,8 @@ greylist_phrase_remove - Remove phrase from list of checked phrases. Example: /g
 2. AWS:
 - 2.1. Create DynamoDB table (default name `anti-spam-bot`, i'll call it TABLE_NAME) with partition key `chat` (String).
 - 2.2. Create ECR repository for the bot image.
-- 2.3. Create Lambda function from container image with env vars **TELEGRAM_TOKEN** and **TABLE_NAME**.
+- 2.3. Create Lambda function from container image with env vars **TELEGRAM_TOKEN**, **TABLE_NAME** and **WEBHOOK_SECRET**
+  (1-256 chars `A-Za-z0-9_-`, e.g. `openssl rand -hex 32`).
   Its execution role needs `dynamodb:GetItem` and `dynamodb:PutItem` on the table.
 - 2.4. Add Function URL to the Lambda (auth type `NONE`), or put API Gateway HTTP API in front of it.
 
@@ -44,7 +45,7 @@ greylist_phrase_remove - Remove phrase from list of checked phrases. Example: /g
 2. Clone this repo to your machine.
 3. Install dependencies: `poetry install`.
 4. Build image: `make build`. Push it to ECR and point the Lambda to it.
-   Local test with Lambda emulator: `make run` (needs TELEGRAM_TOKEN, TABLE_NAME, AWS_* in env).
+   Local test with Lambda emulator: `make run` (needs TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET, AWS_* in env).
 5. Set the webhook to the Function URL:
-   `https://api.telegram.org/bot<TELEGRAM_TOKEN>/setWebhook?url=<function-url>`
+   `https://api.telegram.org/bot<TELEGRAM_TOKEN>/setWebhook?url=<function-url>&secret_token=<WEBHOOK_SECRET>`
 6. Enjoy!

@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hmac
 import json
 import logging
 import re
@@ -14,7 +15,7 @@ from telegram.ext import (
 )
 from telegram.ext.filters import TEXT, COMMAND
 
-from config import TELEGRAM_TOKEN
+from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
 from commands import COMMANDS
 from storage import DEFAULT_LIMIT, ChatUser, Greylist, UserPatterns, UserScore
 
@@ -126,6 +127,7 @@ async def process(data: dict) -> None:
 
 class WebhookEvent(BaseModel):
     body: str = "{}"
+    headers: dict[str, str] = {}
     is_base64_encoded: bool = Field(False, alias="isBase64Encoded")
 
     @property
@@ -136,7 +138,11 @@ class WebhookEvent(BaseModel):
 
 def lambda_handler(event, context):
     try:
-        loop.run_until_complete(process(WebhookEvent.model_validate(event).payload))
+        webhook = WebhookEvent.model_validate(event)
+        token = webhook.headers.get("x-telegram-bot-api-secret-token", "")
+        if not hmac.compare_digest(token, WEBHOOK_SECRET):
+            raise PermissionError("Invalid webhook secret token")
+        loop.run_until_complete(process(webhook.payload))
     except Exception:
         # Always answer 200: Telegram retries non-2xx and would redeliver the same update.
         logger.exception("Webhook error")

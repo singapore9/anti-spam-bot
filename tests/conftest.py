@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 # Must be set before config is imported: it reads env at import time.
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
 os.environ.setdefault("TELEGRAM_TOKEN", "123:abc")
+os.environ.setdefault("WEBHOOK_SECRET", "secret")
 
 import pytest  # noqa: E402
 
