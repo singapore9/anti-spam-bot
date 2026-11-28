@@ -49,8 +49,7 @@ async def check_and_ban_new_members(update: Update, context: CallbackContext) ->
 
 
 async def calculate_messages(update: Update, context: CallbackContext) -> None:
-    text = update.effective_message.text
-    text_lower = (text or "").lower()
+    text = update.effective_message.text or ""
     chat_id = update.effective_message.chat_id
     user_id = update.effective_message.from_user.id
     user = ChatUser(chat_id, user_id)
@@ -60,11 +59,10 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
     latest_pattern, count = score.phrase, score.count
     grey_phrases_limits = Greylist(chat_id).limits()
 
-    for pattern, specific_limit in grey_phrases_limits.items():
-        pattern_lower = pattern.lower()
-        if text_lower == pattern_lower:
+    for pattern, specific_limit in sorted(grey_phrases_limits.items()):
+        if re.fullmatch(pattern, text, re.IGNORECASE):
             text_like_pattern = True
-            if latest_pattern != pattern_lower:
+            if latest_pattern != pattern:
                 count = 1
             else:
                 count += 1
@@ -74,7 +72,7 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
                 await update.effective_message.reply_text(
                     f"I'm sorry (not). Your behaviour similar to spam-accounts, ban!"
                 )
-            user.set_score(UserScore(phrase=pattern_lower, count=count))
+            user.set_score(UserScore(phrase=pattern, count=count))
             break
     if not text_like_pattern:
         user.reset_score()

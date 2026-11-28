@@ -20,6 +20,7 @@ from conftest import CHAT_ID, last_reply
         ("/greylist_phrase_add many spam", {}, "not a positive number"),
         ("/greylist_phrase_add 5", {}, "NUMBER and PHRASE"),
         ("/greylist_phrase_add", {}, "NUMBER and PHRASE"),
+        ("/greylist_phrase_add 2 buy (crypto", {}, "Invalid regex"),
     ],
 )
 async def test_greylist_phrase_add(greylist, make_update, context, text, stored, reply):

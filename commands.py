@@ -121,6 +121,11 @@ async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
             if not phrase:
                 await update.message.reply_text("2nd argument of command is empty")
             if count > 0 and phrase:
+                try:
+                    re.compile(phrase)
+                except re.error as e:
+                    await update.message.reply_text(f"Invalid regex: {e}")
+                    return
                 greylist.add(phrase, count)
                 await update.message.reply_text(
                     f'Phrase "{phrase}" was added into greylist with limit as {count} repeats.'

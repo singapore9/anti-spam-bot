@@ -6,8 +6,8 @@ save groups/chats from spam-accounts.
 ## How bot does it:
 1. Has list of regex patterns for full name (first name + last name).
    New members whose full name fully matches a pattern are banned.
-2. Has list of suspicious phrases with limit for each of them.
-   When account sends the same phrase (whole message, case-insensitive) the specified number of times in a row, it is banned.
+2. Has list of suspicious phrase regex patterns with limit for each of them.
+   When account sends messages fully matching the same pattern (case-insensitive) the specified number of times in a row, it is banned.
    Any other message resets the counter.
 
 Settings are stored per chat.
@@ -27,9 +27,9 @@ Settings are stored per chat.
 users_pattern_add - Add full name pattern which will be blocked by bot. Example: /users_pattern_add \s*\w(\s+\w)?\s*
 users_pattern_show - Show already configured patterns which will be blocked by bot
 users_pattern_remove - Remove full name pattern from list of blocked patterns. Example: /users_pattern_remove \s*\w(\s+\w)?\s*
-greylist_phrase_add - Add phrase with its limit which will be blocked by bot. Example: /greylist_phrase_add 5 visit my channel
+greylist_phrase_add - Add phrase regex with its limit which will be blocked by bot. Example: /greylist_phrase_add 5 visit my .*channel
 greylist_phrase_show - Show already configured phrases with set limits which will be blocked by bot
-greylist_phrase_remove - Remove phrase from list of checked phrases. Example: /greylist_phrase_remove visit my channel
+greylist_phrase_remove - Remove phrase from list of checked phrases. Example: /greylist_phrase_remove visit my .*channel
 ```
 
 2. AWS:

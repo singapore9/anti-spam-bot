@@ -28,7 +28,7 @@ Setup/config steps for humans: see README.md.
 - Chat item is read-modify-write, last writer wins.
 - lambda_handler always returns 200, else Telegram redelivers the update.
 - Settings are per chat; key is chat_id only. One bot per table: never point two bots at one TABLE_NAME.
-- Phrase match = whole message, case-insensitive; other message resets counter.
+- Phrase match = `re.fullmatch` of the phrase regex, case-insensitive; other message resets counter.
 
 ## Rules
 - Never read, print, or commit secrets (TELEGRAM_TOKEN, WEBHOOK_SECRET, AWS keys).
