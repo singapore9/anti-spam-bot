@@ -21,7 +21,7 @@ Settings are stored per chat.
 1. Telegram:
 - 1.1. Make your own bot via @BotFather in Telegram.
 - 1.2. Save its token (i'll call it TELEGRAM_TOKEN).
-- 1.3. Add commands:
+- 1.3. Add commands (they work only for chat admins, including anonymous admins):
 
 ```
 users_pattern_add - Add full name pattern which will be blocked by bot. Example: /users_pattern_add \s*\w(\s+\w)?\s*

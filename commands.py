@@ -1,4 +1,4 @@
-from telegram import Update
+from telegram import ChatMember, Update
 from telegram.ext import CallbackContext
 
 from storage import Greylist, UserPatterns
@@ -120,11 +120,30 @@ async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
                 )
 
 
+def admin_only(callback):
+    async def wrapper(update: Update, context: CallbackContext) -> None:
+        message = update.effective_message
+        if message.sender_chat:
+            allowed = message.sender_chat.id == message.chat_id
+        else:
+            member = await context.bot.get_chat_member(
+                message.chat_id, message.from_user.id
+            )
+            allowed = member.status in (ChatMember.ADMINISTRATOR, ChatMember.OWNER)
+        if allowed:
+            await callback(update, context)
+
+    return wrapper
+
+
 COMMANDS = {
-    "users_pattern_add": users_pattern_add,
-    "users_pattern_show": users_pattern_show,
-    "users_pattern_remove": users_pattern_remove,
-    "greylist_phrase_add": greylist_phrase_add,
-    "greylist_phrase_show": greylist_phrase_show,
-    "greylist_phrase_remove": greylist_phrase_remove,
+    name: admin_only(callback)
+    for name, callback in {
+        "users_pattern_add": users_pattern_add,
+        "users_pattern_show": users_pattern_show,
+        "users_pattern_remove": users_pattern_remove,
+        "greylist_phrase_add": greylist_phrase_add,
+        "greylist_phrase_show": greylist_phrase_show,
+        "greylist_phrase_remove": greylist_phrase_remove,
+    }.items()
 }

@@ -69,7 +69,10 @@ def context():
 def make_update():
     def make(text=None, new_chat_members=()):
         message = MagicMock(
-            text=text, chat_id=CHAT_ID, new_chat_members=list(new_chat_members)
+            text=text,
+            chat_id=CHAT_ID,
+            new_chat_members=list(new_chat_members),
+            sender_chat=None,
         )
         message.from_user.id = USER_ID
         message.reply_text = AsyncMock()
