@@ -56,6 +56,16 @@ async def test_new_member_matching_pattern_is_banned(patterns, make_update, cont
     context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
 
 
+async def test_new_member_is_banned_even_if_reply_fails(patterns, make_update, context):
+    patterns.add(r"Spam.*")
+    update = make_update(new_chat_members=[MagicMock(id=7, full_name="Spam Bot")])
+    update.effective_message.reply_text.side_effect = RuntimeError("flood")
+
+    with pytest.raises(RuntimeError):
+        await main.check_and_ban_new_members(update, context)
+    context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
+
+
 def test_join_message_reaches_message_handler():
     message = Message(
         message_id=1,
