@@ -45,7 +45,7 @@ def run(ids):
             text=text, chat_id=ids.chat, from_user=SimpleNamespace(id=ids.user), reply_text=AsyncMock(),
         )
         update = SimpleNamespace(effective_message=message, message=message)
-        context = SimpleNamespace(bot=SimpleNamespace(id=ids.bot, banChatMember=AsyncMock()))
+        context = SimpleNamespace(bot=SimpleNamespace(id=ids.bot, ban_chat_member=AsyncMock()))
         asyncio.run(handler(update, context))
         return [c.args[0] for c in message.reply_text.await_args_list]
     return run_handler
