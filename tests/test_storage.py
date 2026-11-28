@@ -76,10 +76,6 @@ def test_chats_are_isolated(greylist):
     assert Greylist(CHAT_ID + 1).limits() == {}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: key is time in seconds, 2nd pattern in same second overwrites 1st",
-)
 def test_two_patterns_same_second(patterns, monkeypatch):
     monkeypatch.setattr(storage.time, "time", lambda: 1)
     patterns.add("a")
