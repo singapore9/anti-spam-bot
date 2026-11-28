@@ -11,7 +11,7 @@ Setup/config steps for humans: see README.md.
 ## Commands
 - Install: `poetry install`
 - Build Lambda image: `make build`
-- Run locally in Lambda emulator: `make run` (env: TELEGRAM_TOKEN, TABLE_NAME, AWS_*)
+- Run locally in Lambda emulator: `make run` (env: TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET, AWS_*)
 - Regenerate requirements.txt: `make freeze`, then remove `orjson` line.
 - Tests: `poetry run pytest` (tests/, external deps stubbed in tests/conftest.py).
 - Format: `poetry run black .`. Hooks: `poetry run pre-commit install` once; `poetry run pre-commit run --all-files` to check all.
@@ -20,7 +20,7 @@ Setup/config steps for humans: see README.md.
 - main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases).
 - commands.py: admin commands; names only in `COMMANDS` dict (main.py registers from it).
 - storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser` (base `ChatItem` loads/saves the chat item). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`).
-- config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME). Read env only here.
+- config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET). Read env only here.
 
 ## Gotchas
 - Importing storage.py creates boto3 table at import time; needs AWS region in env.
@@ -31,13 +31,13 @@ Setup/config steps for humans: see README.md.
 - Phrase match = whole message, case-insensitive; other message resets counter.
 
 ## Rules
-- Never read, print, or commit secrets (TELEGRAM_TOKEN, AWS keys).
+- Never read, print, or commit secrets (TELEGRAM_TOKEN, WEBHOOK_SECRET, AWS keys).
 - Keep DB access inside storage.py.
 - Update README.md command list when adding/changing bot commands.
 
 ## Deploy (AWS Lambda)
 1. `make build`, push image to ECR, update Lambda to new image.
-2. Lambda env: TELEGRAM_TOKEN, TABLE_NAME. Role: dynamodb GetItem/PutItem on table.
+2. Lambda env: TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET (also setWebhook secret_token). Role: dynamodb GetItem/PutItem on table.
 3. Webhook URL = Lambda Function URL. See README "How to Run".
 
 ## Commit messages
