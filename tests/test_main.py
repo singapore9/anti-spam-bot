@@ -1,16 +1,122 @@
-import firebase
+import base64
+import json
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from telegram import Chat, Message, Update, User
+
 import main
+from storage import UserScore
+from conftest import CHAT_ID, USER_ID
 
 
-def test_counter_grows_on_repeats(store, ids, run):
-    firebase.set_chat_info(ids.bot, ids.chat, {firebase.GREYLIST_KEY: {"spam": 10}})
-    run(main.calculate_messages, "SPAM")
-    run(main.calculate_messages, "spam")
-    assert firebase.get_user_info(ids.bot, ids.chat, ids.user) == ["spam", 2]
+async def send(make_update, context, *texts):
+    for text in texts:
+        await main.calculate_messages(make_update(text), context)
 
 
-def test_other_message_resets_counter(store, ids, run):
-    firebase.set_chat_info(ids.bot, ids.chat, {firebase.GREYLIST_KEY: {"spam": 10}})
-    run(main.calculate_messages, "spam")
-    run(main.calculate_messages, "hello")
-    assert firebase.get_user_info(ids.bot, ids.chat, ids.user) == [None, 0]
+async def test_ban_when_phrase_repeats_up_to_limit(greylist, make_update, context):
+    greylist.add("buy crypto", 3)
+
+    await send(make_update, context, "buy crypto", "Buy Crypto")
+    context.bot.ban_chat_member.assert_not_awaited()
+
+    await send(make_update, context, "BUY CRYPTO")
+    context.bot.ban_chat_member.assert_awaited_once_with(
+        chat_id=CHAT_ID, user_id=USER_ID
+    )
+
+
+async def test_switching_phrase_resets_count(greylist, user, make_update, context):
+    greylist.add("a", 2)
+    greylist.add("b", 2)
+
+    await send(make_update, context, "a", "b", "a")
+    context.bot.ban_chat_member.assert_not_awaited()
+    assert user.score() == UserScore(phrase="a", count=1)
+
+
+async def test_unrelated_message_clears_count(greylist, user, make_update, context):
+    greylist.add("spam", 2)
+
+    await send(make_update, context, "spam", "hi there", "spam")
+    context.bot.ban_chat_member.assert_not_awaited()
+    assert user.score() == UserScore(phrase="spam", count=1)
+
+
+async def test_new_member_matching_pattern_is_banned(patterns, make_update, context):
+    patterns.add(r"Spam.*")
+    members = [
+        MagicMock(id=7, full_name="Spam Bot"),
+        MagicMock(id=8, full_name="Alice"),
+    ]
+
+    await main.check_and_ban_new_members(make_update(new_chat_members=members), context)
+    context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
+
+
+@pytest.mark.xfail(
+    strict=True, reason="known bug: TEXT & ~COMMAND filter drops join messages"
+)
+def test_join_message_reaches_message_handler():
+    message = Message(
+        message_id=1,
+        date=datetime.now(UTC),
+        chat=Chat(id=CHAT_ID, type="supergroup"),
+        new_chat_members=(User(id=7, first_name="Spam", is_bot=False),),
+    )
+    handler = main.tg_application.handlers[0][0]
+    assert handler.check_update(Update(update_id=1, message=message))
+
+
+@pytest.fixture
+def process(monkeypatch):
+    mock = AsyncMock()
+    monkeypatch.setattr(main, "process", mock)
+    return mock
+
+
+PAYLOAD = {"update_id": 1}
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"body": json.dumps(PAYLOAD)},
+        {
+            "body": base64.b64encode(json.dumps(PAYLOAD).encode()).decode(),
+            "isBase64Encoded": True,
+        },
+    ],
+    ids=["plain", "base64"],
+)
+def test_handler_decodes_body(process, event):
+    assert main.lambda_handler(event, None) == {"statusCode": 200}
+    process.assert_awaited_once_with(PAYLOAD)
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"body": "not json"},
+        {"body": 123},
+        {"body": "e30=", "isBase64Encoded": "maybe"},
+    ],
+    ids=["bad-json", "non-string-body", "bad-flag"],
+)
+def test_handler_answers_200_on_malformed_event(process, event):
+    assert main.lambda_handler(event, None) == {"statusCode": 200}
+    process.assert_not_awaited()
+
+
+def test_handler_ignores_unrelated_event_fields(process):
+    main.lambda_handler(
+        {"body": "{}", "headers": {"x": "y"}, "requestContext": {}}, None
+    )
+    process.assert_awaited_once_with({})
+
+
+def test_handler_answers_200_when_processing_fails(process):
+    process.side_effect = RuntimeError("telegram down")
+    assert main.lambda_handler({"body": "{}"}, None) == {"statusCode": 200}

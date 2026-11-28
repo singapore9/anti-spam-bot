@@ -1,65 +1,82 @@
-import asyncio
 import copy
-import sys
-from types import SimpleNamespace
+import os
+from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
+# Must be set before main/storage are imported: they read env at import time.
+os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+os.environ.setdefault("TELEGRAM_TOKEN", "123:abc")
 
-for name in (
-    "constants",
-    "firebase_admin",
-    "telegram",
-    "telegram.ext",
-    "telegram.ext.filters",
-    "fastapi",
-):
-    sys.modules[name] = MagicMock()
-sys.modules["firebase_admin"].db = SimpleNamespace(reference=None)
+import pytest  # noqa: E402
 
-import firebase  # noqa: E402
+from storage import ChatItem, ChatUser, Greylist, UserPatterns  # noqa: E402
+
+CHAT_ID, USER_ID = -100, 42
 
 
-class FakeRef:
-    def __init__(self, store, path):
-        self.store, self.path = store, path.strip("/")
-
-    def get(self):
-        data = self.store if not self.path else self.store.get(self.path)
-        return copy.deepcopy(data)
-
-    def update(self, value):
-        self.store.update({str(k): copy.deepcopy(v) for k, v in value.items()})
+def _decimals(value):
+    if isinstance(value, dict):
+        return {k: _decimals(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_decimals(v) for v in value]
+    if isinstance(value, int) and not isinstance(value, bool):
+        return Decimal(value)
+    return value
 
 
-@pytest.fixture
-def ids():
-    return SimpleNamespace(bot=1, chat=-100, user=42)
+class FakeTable:
+    def __init__(self):
+        self.items = {}
+
+    def get_item(self, Key):
+        item = self.items.get(Key["chat"])
+        return {"Item": _decimals(copy.deepcopy(item))} if item else {}
+
+    def put_item(self, Item):
+        self.items[Item["chat"]] = copy.deepcopy(Item)
 
 
-@pytest.fixture
-def store(monkeypatch):
-    data = {}
-    monkeypatch.setattr(
-        firebase.db, "reference", lambda path, app=None: FakeRef(data, path)
-    )
-    return data
+@pytest.fixture(autouse=True)
+def table(monkeypatch):
+    fake = FakeTable()
+    monkeypatch.setattr(ChatItem, "table", fake)
+    return fake
 
 
 @pytest.fixture
-def run(ids):
-    def run_handler(handler, text):
-        message = SimpleNamespace(
-            text=text,
-            chat_id=ids.chat,
-            from_user=SimpleNamespace(id=ids.user),
-            reply_text=AsyncMock(),
+def greylist():
+    return Greylist(CHAT_ID)
+
+
+@pytest.fixture
+def patterns():
+    return UserPatterns(CHAT_ID)
+
+
+@pytest.fixture
+def user():
+    return ChatUser(CHAT_ID, USER_ID)
+
+
+@pytest.fixture
+def context():
+    ctx = MagicMock()
+    ctx.bot.ban_chat_member = AsyncMock()
+    return ctx
+
+
+@pytest.fixture
+def make_update():
+    def make(text=None, new_chat_members=()):
+        message = MagicMock(
+            text=text, chat_id=CHAT_ID, new_chat_members=list(new_chat_members)
         )
-        update = SimpleNamespace(effective_message=message, message=message)
-        context = SimpleNamespace(
-            bot=SimpleNamespace(id=ids.bot, ban_chat_member=AsyncMock())
-        )
-        asyncio.run(handler(update, context))
-        return [c.args[0] for c in message.reply_text.await_args_list]
+        message.from_user.id = USER_ID
+        message.reply_text = AsyncMock()
+        return MagicMock(effective_message=message, message=message)
 
-    return run_handler
+    return make
+
+
+def last_reply(update):
+    return update.message.reply_text.await_args.args[0]
