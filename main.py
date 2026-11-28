@@ -17,7 +17,7 @@ from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
 from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
 from commands import COMMANDS
-from storage import DEFAULT_LIMIT, ChatUser, Greylist, UserPatterns, UserScore
+from storage import ChatUser, Greylist, UserPatterns, UserScore
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
@@ -59,14 +59,11 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
     score = user.score()
     latest_pattern, count = score.phrase, score.count
     grey_phrases_limits = Greylist(chat_id).limits()
-    grey_phrases = list(grey_phrases_limits)
 
-    for pattern in grey_phrases:
+    for pattern, specific_limit in grey_phrases_limits.items():
         pattern_lower = pattern.lower()
         if text_lower == pattern_lower:
             text_like_pattern = True
-            specific_limit = grey_phrases_limits.get(pattern_lower, DEFAULT_LIMIT)
-
             if latest_pattern != pattern_lower:
                 count = 1
             else:

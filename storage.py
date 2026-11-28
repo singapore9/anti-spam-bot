@@ -5,8 +5,6 @@ from pydantic import BaseModel
 
 from config import TABLE_NAME
 
-DEFAULT_LIMIT = 5
-
 type AddedAt = str
 type NameRegex = str
 

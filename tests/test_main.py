@@ -28,6 +28,15 @@ async def test_ban_when_phrase_repeats_up_to_limit(greylist, make_update, contex
     )
 
 
+async def test_mixed_case_phrase_uses_its_limit(greylist, make_update, context):
+    greylist.add("Buy Crypto", 2)
+
+    await send(make_update, context, "buy crypto", "buy crypto")
+    context.bot.ban_chat_member.assert_awaited_once_with(
+        chat_id=CHAT_ID, user_id=USER_ID
+    )
+
+
 async def test_switching_phrase_resets_count(greylist, user, make_update, context):
     greylist.add("a", 2)
     greylist.add("b", 2)
