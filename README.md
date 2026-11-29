@@ -21,6 +21,7 @@ Settings are stored per chat.
 1. Database - AWS DynamoDB
 2. Telegram API Client - `python-telegram-bot` 22.8
 3. Runtime - AWS Lambda (container image), Python 3.14
+4. AI (spam filter) - Claude on Amazon Bedrock via `pydantic-ai-slim` (Converse API), default model Claude Haiku 5.5
 
 ## How to configure:
 1. Telegram:
