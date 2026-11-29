@@ -63,17 +63,19 @@ def user():
 def context():
     ctx = MagicMock()
     ctx.bot.ban_chat_member = AsyncMock()
+    ctx.bot.delete_message = AsyncMock()
     return ctx
 
 
 @pytest.fixture
 def make_update():
-    def make(text=None, new_chat_members=()):
+    def make(text=None, new_chat_members=(), reply_to_message=None):
         message = MagicMock(
             text=text,
             chat_id=CHAT_ID,
             new_chat_members=list(new_chat_members),
             sender_chat=None,
+            reply_to_message=reply_to_message,
         )
         message.from_user.id = USER_ID
         message.reply_text = AsyncMock()

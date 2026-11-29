@@ -1,9 +1,20 @@
+import logging
 import re
 
 from telegram import ChatMember, Update
 from telegram.ext import CallbackContext
 
-from storage import Greylist, UserPatterns
+from storage import (
+    MAX_SPAM_RULE_LEN,
+    MAX_SPAM_RULES,
+    Greylist,
+    SpamExamples,
+    SpamRules,
+    TextList,
+    UserPatterns,
+)
+
+logger = logging.getLogger(__name__)
 
 
 async def users_pattern_show(update: Update, context: CallbackContext) -> None:
@@ -134,6 +145,84 @@ async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
                 )
 
 
+def command_arg(update: Update) -> str:
+    parts = (update.effective_message.text or "").split(maxsplit=1)
+    return parts[1].strip() if len(parts) == 2 else ""
+
+
+def numbered(items: list[str], width: int | None = None) -> str:
+    return "\n".join(
+        f"{i}. {item[:width] + '...' if width and len(item) > width else item}"
+        for i, item in enumerate(items, 1)
+    )
+
+
+async def remove_numbered(update: Update, items: TextList, name: str) -> None:
+    try:
+        number = int(command_arg(update))
+    except ValueError:
+        await update.message.reply_text("This command requires a number")
+        return
+    removed = items.remove(number)
+    if removed is None:
+        await update.message.reply_text(f"No {name} #{number}")
+    else:
+        await update.message.reply_text(f"Removed {name} #{number}: {removed}")
+
+
+async def spam_rule_add(update: Update, context: CallbackContext) -> None:
+    rules = SpamRules(update.effective_message.chat_id)
+    text = command_arg(update)
+    if not text:
+        await update.message.reply_text("This command requires rule text")
+    elif len(text) > MAX_SPAM_RULE_LEN:
+        await update.message.reply_text(
+            f"Rule is too long (max {MAX_SPAM_RULE_LEN} chars)"
+        )
+    elif len(rules.all()) >= MAX_SPAM_RULES:
+        await update.message.reply_text(f"Too many rules (max {MAX_SPAM_RULES})")
+    else:
+        rules.add(text)
+        await update.message.reply_text("Rule saved")
+
+
+async def spam_rule_show(update: Update, context: CallbackContext) -> None:
+    rules = SpamRules(update.effective_message.chat_id).all()
+    await update.message.reply_text(f"Rules are:\n{numbered(rules)}")
+
+
+async def spam_rule_remove(update: Update, context: CallbackContext) -> None:
+    await remove_numbered(update, SpamRules(update.effective_message.chat_id), "rule")
+
+
+async def spam_example_add(update: Update, context: CallbackContext) -> None:
+    message = update.effective_message
+    replied = message.reply_to_message
+    text = replied and (replied.text or replied.caption)
+    if not text:
+        await update.message.reply_text(
+            "Reply to a message with text to save it as a spam example"
+        )
+        return
+    SpamExamples(message.chat_id).add(text)
+    try:
+        await context.bot.delete_message(message.chat_id, replied.message_id)
+    except Exception:
+        logger.exception("Failed to delete spam example message")
+    await update.message.reply_text("Example saved")
+
+
+async def spam_example_show(update: Update, context: CallbackContext) -> None:
+    examples = SpamExamples(update.effective_message.chat_id).all()
+    await update.message.reply_text(f"Examples are:\n{numbered(examples, 100)}")
+
+
+async def spam_example_remove(update: Update, context: CallbackContext) -> None:
+    await remove_numbered(
+        update, SpamExamples(update.effective_message.chat_id), "example"
+    )
+
+
 def admin_only(callback):
     async def wrapper(update: Update, context: CallbackContext) -> None:
         message = update.effective_message
@@ -159,5 +248,11 @@ COMMANDS = {
         "repeat_phrase_add": greylist_phrase_add,
         "repeat_phrase_show": greylist_phrase_show,
         "repeat_phrase_remove": greylist_phrase_remove,
+        "spam_rule_add": spam_rule_add,
+        "spam_rule_show": spam_rule_show,
+        "spam_rule_remove": spam_rule_remove,
+        "spam_example_add": spam_example_add,
+        "spam_example_show": spam_example_show,
+        "spam_example_remove": spam_example_remove,
     }.items()
 }

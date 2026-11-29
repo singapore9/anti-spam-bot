@@ -30,6 +30,12 @@ users_pattern_remove - Remove full name pattern from list of blocked patterns. E
 repeat_phrase_add - Add phrase regex with its limit which will be blocked by bot. Example: /repeat_phrase_add 5 visit my .*channel
 repeat_phrase_show - Show already configured phrases with set limits which will be blocked by bot
 repeat_phrase_remove - Remove phrase from list of checked phrases. Example: /repeat_phrase_remove visit my .*channel
+spam_rule_add - Add a spam rule in free text. Example: /spam_rule_add offers of paid work or crypto
+spam_rule_show - Show numbered spam rules
+spam_rule_remove - Remove spam rule by its number. Example: /spam_rule_remove 2
+spam_example_add - Reply to a spam message to save it as an example (the message is deleted)
+spam_example_show - Show numbered spam examples
+spam_example_remove - Remove spam example by its number. Example: /spam_example_remove 1
 ```
 
 2. AWS:
@@ -41,7 +47,7 @@ repeat_phrase_remove - Remove phrase from list of checked phrases. Example: /rep
 - 2.4. Add Function URL to the Lambda (auth type `NONE`), or put API Gateway HTTP API in front of it.
 
 ## How to Run:
-1. Add your bot into your group as administrator with permission to ban users.
+1. Add your bot into your group as administrator with permission to ban users and delete messages.
 2. Clone this repo to your machine.
 3. Install dependencies: `poetry install`.
 4. Build image: `make build`. Push it to ECR and point the Lambda to it.

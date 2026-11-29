@@ -8,6 +8,10 @@ from config import TABLE_NAME
 type AddedAt = str
 type NameRegex = str
 
+MAX_SPAM_RULES = 20
+MAX_SPAM_RULE_LEN = 500
+MAX_SPAM_EXAMPLES = 20
+
 
 class UserScore(BaseModel):
     phrase: str | None = None
@@ -18,6 +22,8 @@ class ChatInfo(BaseModel):
     greylist: dict[str, int] = {}
     block_user_patterns: dict[AddedAt, NameRegex] = {}
     users: dict[str, UserScore] = {}
+    spam_rules: list[str] = []
+    spam_examples: list[str] = []
 
 
 class ChatItem:
@@ -91,3 +97,37 @@ class ChatUser(ChatItem):
         info = self.load()
         if info.users.pop(self.user_id, None) is not None:
             self.save(info)
+
+
+class TextList(ChatItem):
+    field: str
+    limit: int | None = None
+
+    def all(self) -> list[str]:
+        return getattr(self.load(), self.field)
+
+    def add(self, text: str) -> None:
+        info = self.load()
+        items = getattr(info, self.field)
+        items.append(text)
+        if self.limit:
+            del items[: -self.limit]
+        self.save(info)
+
+    def remove(self, number: int) -> str | None:
+        info = self.load()
+        items = getattr(info, self.field)
+        if not 1 <= number <= len(items):
+            return None
+        removed = items.pop(number - 1)
+        self.save(info)
+        return removed
+
+
+class SpamRules(TextList):
+    field = "spam_rules"
+
+
+class SpamExamples(TextList):
+    field = "spam_examples"
+    limit = MAX_SPAM_EXAMPLES
