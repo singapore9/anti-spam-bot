@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -219,9 +220,9 @@ def test_disabled_filter_ignores_newcomers(table):
 
 
 def test_newcomers_cap_drops_oldest(spam_filter, monkeypatch):
-    monkeypatch.setattr(storage, "MAX_NEWCOMERS", 2)
+    monkeypatch.setattr(storage.spam, "MAX_NEWCOMERS", 2)
     for ts, user_id in [(3, 1), (1, 2), (2, 3)]:
-        monkeypatch.setattr(storage.time, "time", lambda: ts)
+        monkeypatch.setattr(time, "time", lambda: ts)
         spam_filter.add_newcomers([user_id])
     assert set(spam_filter.load().newcomers) == {"1", "3"}
 
@@ -348,7 +349,7 @@ async def test_classify_fails_open(monkeypatch, result, verdict):
 
 
 def test_removed_spam_log_ids_unique_and_capped(monkeypatch):
-    monkeypatch.setattr(storage.time, "time", lambda: 100)
+    monkeypatch.setattr(time, "time", lambda: 100)
     log = RemovedSpamLog(CHAT_ID)
     for i in range(storage.MAX_REMOVED_SPAM + 1):
         log.add("user", str(i), "ads")

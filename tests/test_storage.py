@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from pydantic import ValidationError
 
@@ -77,7 +79,7 @@ def test_chats_are_isolated(greylist):
 
 
 def test_two_patterns_same_second(patterns, monkeypatch):
-    monkeypatch.setattr(storage.time, "time", lambda: 1)
+    monkeypatch.setattr(time, "time", lambda: 1)
     patterns.add("a")
     patterns.add("b")
     assert sorted(patterns.all()) == ["a", "b"]
