@@ -27,9 +27,9 @@ Settings are stored per chat.
 users_pattern_add - Add full name pattern which will be blocked by bot. Example: /users_pattern_add \s*\w(\s+\w)?\s*
 users_pattern_show - Show already configured patterns which will be blocked by bot
 users_pattern_remove - Remove full name pattern from list of blocked patterns. Example: /users_pattern_remove \s*\w(\s+\w)?\s*
-greylist_phrase_add - Add phrase regex with its limit which will be blocked by bot. Example: /greylist_phrase_add 5 visit my .*channel
-greylist_phrase_show - Show already configured phrases with set limits which will be blocked by bot
-greylist_phrase_remove - Remove phrase from list of checked phrases. Example: /greylist_phrase_remove visit my .*channel
+repeat_phrase_add - Add phrase regex with its limit which will be blocked by bot. Example: /repeat_phrase_add 5 visit my .*channel
+repeat_phrase_show - Show already configured phrases with set limits which will be blocked by bot
+repeat_phrase_remove - Remove phrase from list of checked phrases. Example: /repeat_phrase_remove visit my .*channel
 ```
 
 2. AWS:

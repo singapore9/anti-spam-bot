@@ -11,16 +11,16 @@ from conftest import CHAT_ID, last_reply
     "text, stored, reply",
     [
         (
-            "/greylist_phrase_add 3 buy crypto",
+            "/repeat_phrase_add 3 buy crypto",
             {"buy crypto": 3},
-            "was added into greylist",
+            "was added into repeat phrases",
         ),
-        ("/greylist_phrase_add 0 spam", {}, "not a positive number"),
-        ("/greylist_phrase_add -2 spam", {}, "not a positive number"),
-        ("/greylist_phrase_add many spam", {}, "not a positive number"),
-        ("/greylist_phrase_add 5", {}, "NUMBER and PHRASE"),
-        ("/greylist_phrase_add", {}, "NUMBER and PHRASE"),
-        ("/greylist_phrase_add 2 buy (crypto", {}, "Invalid regex"),
+        ("/repeat_phrase_add 0 spam", {}, "not a positive number"),
+        ("/repeat_phrase_add -2 spam", {}, "not a positive number"),
+        ("/repeat_phrase_add many spam", {}, "not a positive number"),
+        ("/repeat_phrase_add 5", {}, "NUMBER and PHRASE"),
+        ("/repeat_phrase_add", {}, "NUMBER and PHRASE"),
+        ("/repeat_phrase_add 2 buy (crypto", {}, "Invalid regex"),
     ],
 )
 async def test_greylist_phrase_add(greylist, make_update, context, text, stored, reply):
@@ -52,12 +52,12 @@ async def test_add_show_remove_roundtrip(greylist, patterns, make_update, contex
         await command(update, context)
         return last_reply(update)
 
-    await run(commands.greylist_phrase_add, "/greylist_phrase_add 4 free money")
+    await run(commands.greylist_phrase_add, "/repeat_phrase_add 4 free money")
     await run(commands.users_pattern_add, r"/users_pattern_add \d+")
     assert "(free money) for 4 times" in await run(commands.greylist_phrase_show)
     assert r"(\d+)" in await run(commands.users_pattern_show)
 
-    await run(commands.greylist_phrase_remove, "/greylist_phrase_remove free money")
+    await run(commands.greylist_phrase_remove, "/repeat_phrase_remove free money")
     await run(commands.users_pattern_remove, r"/users_pattern_remove \d+")
     assert greylist.limits() == {}
     assert patterns.all() == []
