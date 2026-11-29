@@ -13,6 +13,7 @@ MAX_SPAM_RULE_LEN = 500
 MAX_SPAM_EXAMPLES = 20
 NEWCOMER_CHECKS = 3
 MAX_NEWCOMERS = 1000
+MAX_REMOVED_SPAM = 20
 
 
 class UserScore(BaseModel):
@@ -25,6 +26,13 @@ class Newcomer(BaseModel):
     checks_left: int
 
 
+class RemovedSpam(BaseModel):
+    id: int
+    user_name: str
+    text: str
+    reason: str
+
+
 class ChatInfo(BaseModel):
     greylist: dict[str, int] = {}
     block_user_patterns: dict[AddedAt, NameRegex] = {}
@@ -33,6 +41,7 @@ class ChatInfo(BaseModel):
     spam_examples: list[str] = []
     spam_filter_enabled: bool = False
     newcomers: dict[str, Newcomer] = {}
+    removed_spam: list[RemovedSpam] = []
 
 
 class ChatItem:
@@ -186,3 +195,24 @@ class SpamFilter(ChatItem):
         if newcomer.checks_left <= 0:
             del info.newcomers[str(user_id)]
         self.save(info)
+
+
+class RemovedSpamLog(ChatItem):
+    def all(self) -> list[RemovedSpam]:
+        return self.load().removed_spam
+
+    def add(self, user_name: str, text: str, reason: str) -> None:
+        info = self.load()
+        items = info.removed_spam
+        ids = {item.id for item in items}
+        spam_id = int(time.time())
+        while spam_id in ids:
+            spam_id += 1
+        items.append(
+            RemovedSpam(id=spam_id, user_name=user_name, text=text, reason=reason)
+        )
+        del items[:-MAX_REMOVED_SPAM]
+        self.save(info)
+
+    def get(self, spam_id: int) -> RemovedSpam | None:
+        return next((item for item in self.all() if item.id == spam_id), None)

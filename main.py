@@ -10,14 +10,22 @@ from telegram import Update
 from telegram.ext import (
     ApplicationBuilder,
     CallbackContext,
+    CallbackQueryHandler,
     MessageHandler,
     CommandHandler,
 )
 from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
 from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
-from commands import COMMANDS
-from storage import ChatUser, Greylist, SpamFilter, UserPatterns, UserScore
+from commands import COMMANDS, spam_removed_button
+from storage import (
+    ChatUser,
+    Greylist,
+    RemovedSpamLog,
+    SpamFilter,
+    UserPatterns,
+    UserScore,
+)
 import spam_ai
 
 logging.basicConfig(
@@ -70,11 +78,18 @@ async def check_spam(update: Update, context: CallbackContext) -> None:
     logger.info("Spam from %s: %s", user.id, verdict.reason)
     try:
         await context.bot.delete_message(message.chat_id, message.message_id)
+    except Exception:
+        logger.exception("Failed to delete spam message")
+        return
+    RemovedSpamLog(message.chat_id).add(
+        user.full_name, message.text or "", verdict.reason
+    )
+    try:
         await context.bot.send_message(
             message.chat_id, f"Removed a spam message from {user.full_name}"
         )
     except Exception:
-        logger.exception("Failed to remove spam message")
+        logger.exception("Failed to report removed spam")
 
 
 async def calculate_messages(update: Update, context: CallbackContext) -> None:
@@ -125,6 +140,9 @@ def get_tg_application():
     )
     for name, callback in COMMANDS.items():
         tg_application.add_handler(CommandHandler(name, callback))
+    tg_application.add_handler(
+        CallbackQueryHandler(spam_removed_button, pattern="^spam_removed:")
+    )
     return tg_application
 
 

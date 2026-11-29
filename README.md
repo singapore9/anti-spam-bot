@@ -13,6 +13,7 @@ save groups/chats from spam-accounts.
    The first messages of members who joined while the filter was on are checked by Claude on Amazon Bedrock.
    Spam messages are deleted (no ban, to be safe with false positives).
    Privacy: when the filter is on, newcomers' message text is sent to Amazon Bedrock.
+   `/spam_removed_show` lists the last removed messages: admins can view each one with the model's reason or save it as an example.
 
 Settings are stored per chat.
 
@@ -42,6 +43,7 @@ spam_rule_remove - Remove spam rule by its number. Example: /spam_rule_remove 2
 spam_example_add - Reply to a spam message to save it as an example (the message is deleted)
 spam_example_show - Show numbered spam examples
 spam_example_remove - Remove spam example by its number. Example: /spam_example_remove 1
+spam_removed_show - Show recently removed spam messages with buttons
 ```
 
 2. AWS:

@@ -82,7 +82,30 @@ def make_update():
         message.from_user.id = USER_ID
         message.from_user.full_name = "Spam Bot"
         message.reply_text = AsyncMock()
-        return MagicMock(effective_message=message, message=message)
+        return MagicMock(
+            effective_message=message,
+            message=message,
+            effective_user=message.from_user,
+            effective_chat=MagicMock(id=CHAT_ID),
+            callback_query=None,
+        )
+
+    return make
+
+
+@pytest.fixture
+def make_callback():
+    def make(data):
+        query = MagicMock(data=data)
+        query.message.chat_id = CHAT_ID
+        query.message.message_id = 9
+        query.answer = AsyncMock()
+        return MagicMock(
+            callback_query=query,
+            effective_message=query.message,
+            effective_user=MagicMock(id=USER_ID),
+            effective_chat=MagicMock(id=CHAT_ID),
+        )
 
     return make
 

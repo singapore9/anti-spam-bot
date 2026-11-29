@@ -1,13 +1,14 @@
 import logging
 import re
 
-from telegram import ChatMember, Update
+from telegram import ChatMember, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import CallbackContext
 
 from storage import (
     MAX_SPAM_RULE_LEN,
     MAX_SPAM_RULES,
     Greylist,
+    RemovedSpamLog,
     SpamExamples,
     SpamFilter,
     SpamRules,
@@ -151,11 +152,14 @@ def command_arg(update: Update) -> str:
     return parts[1].strip() if len(parts) == 2 else ""
 
 
+def truncate(text: str, width: int | None) -> str:
+    if width is None or len(text) <= width:
+        return text
+    return text[: width - 3] + "..."
+
+
 def numbered(items: list[str], width: int | None = None) -> str:
-    return "\n".join(
-        f"{i}. {item[:width] + '...' if width and len(item) > width else item}"
-        for i, item in enumerate(items, 1)
-    )
+    return "\n".join(f"{i}. {truncate(item, width)}" for i, item in enumerate(items, 1))
 
 
 async def remove_numbered(update: Update, items: TextList, name: str) -> None:
@@ -236,20 +240,79 @@ async def spam_example_remove(update: Update, context: CallbackContext) -> None:
     )
 
 
+async def spam_removed_show(update: Update, context: CallbackContext) -> None:
+    message = update.effective_message
+    try:
+        await context.bot.delete_message(message.chat_id, message.message_id)
+    except Exception:
+        logger.exception("Failed to delete spam_removed_show command")
+    items = RemovedSpamLog(message.chat_id).all()
+    rows = [
+        [
+            InlineKeyboardButton(
+                f"#{n} {item.user_name}", callback_data=f"spam_removed:show:{item.id}"
+            ),
+            InlineKeyboardButton(
+                "To examples", callback_data=f"spam_removed:example:{item.id}"
+            ),
+        ]
+        for n, item in enumerate(items, 1)
+    ]
+    rows.append([InlineKeyboardButton("Close", callback_data="spam_removed:close")])
+    text = f"Recently removed: {len(items)}" if items else "Nothing removed yet"
+    await context.bot.send_message(
+        message.chat_id, text, reply_markup=InlineKeyboardMarkup(rows)
+    )
+
+
 def admin_only(callback):
     async def wrapper(update: Update, context: CallbackContext) -> None:
-        message = update.effective_message
-        if message.sender_chat:
-            allowed = message.sender_chat.id == message.chat_id
+        chat_id = update.effective_chat.id
+        query = update.callback_query
+        sender_chat = None if query else update.effective_message.sender_chat
+        if sender_chat:
+            allowed = sender_chat.id == chat_id
         else:
             member = await context.bot.get_chat_member(
-                message.chat_id, message.from_user.id
+                chat_id, update.effective_user.id
             )
             allowed = member.status in (ChatMember.ADMINISTRATOR, ChatMember.OWNER)
         if allowed:
             await callback(update, context)
+        elif query:
+            await query.answer("Only admins", show_alert=True)
 
     return wrapper
+
+
+def save_example(chat_id: int, text: str) -> str:
+    examples = SpamExamples(chat_id)
+    if text in examples.all():
+        return "Already in examples"
+    examples.add(text)
+    return "Saved as example"
+
+
+@admin_only
+async def spam_removed_button(update: Update, context: CallbackContext) -> None:
+    query = update.callback_query
+    chat_id = update.effective_chat.id
+    action, _, spam_id = query.data.removeprefix("spam_removed:").partition(":")
+    if action == "close":
+        try:
+            await context.bot.delete_message(chat_id, query.message.message_id)
+        except Exception:
+            logger.exception("Failed to delete removed spam list")
+        await query.answer()
+        return
+    item = RemovedSpamLog(chat_id).get(int(spam_id)) if spam_id.isdigit() else None
+    if item is None:
+        text = "Message is no longer stored"
+    elif action == "example":
+        text = save_example(chat_id, item.text)
+    else:
+        text = truncate(f"{item.user_name}: {item.text}\nReason: {item.reason}", 200)
+    await query.answer(text, show_alert=True)
 
 
 COMMANDS = {
@@ -269,5 +332,6 @@ COMMANDS = {
         "spam_example_add": spam_example_add,
         "spam_example_show": spam_example_show,
         "spam_example_remove": spam_example_remove,
+        "spam_removed_show": spam_removed_show,
     }.items()
 }

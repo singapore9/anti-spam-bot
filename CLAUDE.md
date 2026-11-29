@@ -18,8 +18,8 @@ Setup/config steps for humans: see README.md.
 
 ## Layout
 - main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases; `check_spam` for newcomers).
-- commands.py: admin commands; names only in `COMMANDS` dict (main.py registers from it).
-- storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser`, `SpamRules`, `SpamExamples`, `SpamFilter` (base `ChatItem` loads/saves the chat item; `TextList` is the base for numbered text lists). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`, spam_rules, spam_examples, spam_filter_enabled, newcomers: `Newcomer`).
+- commands.py: admin commands; names only in `COMMANDS` dict (main.py registers from it). `spam_removed_button` handles `spam_removed:` inline buttons (main.py registers it as `CallbackQueryHandler`); `admin_only` covers commands and callbacks.
+- storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser`, `SpamRules`, `SpamExamples`, `SpamFilter`, `RemovedSpamLog` (base `ChatItem` loads/saves the chat item; `TextList` is the base for numbered text lists). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`, spam_rules, spam_examples, spam_filter_enabled, newcomers: `Newcomer`, removed_spam: `RemovedSpam`).
 - spam_ai.py: `classify` newcomer messages with Claude on Bedrock (PydanticAI `Agent` over a boto3 `bedrock-runtime` client, Converse API, output typed as `Verdict`); fails open (returns None).
 - config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET, SPAM_MODEL). Read env only here.
 

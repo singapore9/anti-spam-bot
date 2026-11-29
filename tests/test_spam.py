@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -9,7 +10,13 @@ import main
 import spam_ai
 import storage
 from conftest import CHAT_ID, USER_ID, last_reply
-from storage import SpamExamples, SpamFilter, SpamRules, UserPatterns
+from storage import (
+    RemovedSpamLog,
+    SpamExamples,
+    SpamFilter,
+    SpamRules,
+    UserPatterns,
+)
 
 
 @pytest.fixture
@@ -133,7 +140,7 @@ async def test_spam_example_show_and_remove(make_update, context):
     SpamExamples(CHAT_ID).add("x" * 150)
     update = make_update("/spam_example_show")
     await commands.spam_example_show(update, context)
-    assert last_reply(update) == "Examples are:\n1. " + "x" * 100 + "..."
+    assert last_reply(update) == "Examples are:\n1. " + "x" * 97 + "..."
     for text, reply in [
         ("/spam_example_remove", "requires a number"),
         ("/spam_example_remove 0", "No example #0"),
@@ -248,6 +255,8 @@ async def test_spam_from_newcomer_is_removed(
     text = context.bot.send_message.await_args.args[1]
     assert text == "Removed a spam message from Spam Bot"
     context.bot.ban_chat_member.assert_not_awaited()
+    [item] = RemovedSpamLog(CHAT_ID).all()
+    assert (item.user_name, item.text, item.reason) == ("Spam Bot", "buy now", "secret")
     checks_left = newcomer.load().newcomers[str(USER_ID)].checks_left
     assert checks_left == storage.NEWCOMER_CHECKS - 1
 
@@ -292,6 +301,8 @@ async def test_telegram_failure_is_logged_not_raised(
     stub_classify(monkeypatch, spam_ai.Verdict(spam=True, reason="ads"))
     context.bot.delete_message.side_effect = RuntimeError("no rights")
     await main.calculate_messages(make_update("buy"), context)
+    assert RemovedSpamLog(CHAT_ID).all() == []
+    context.bot.send_message.assert_not_awaited()
 
 
 def test_prompt_escapes_message():
@@ -332,3 +343,116 @@ async def test_classify_fails_open(monkeypatch, result, verdict):
     assert request["modelId"] == spam_ai.SPAM_MODEL
     assert request["additionalModelRequestFields"]["output_config"] == {"effort": "low"}
     assert "temperature" not in request["inferenceConfig"]
+
+
+def test_removed_spam_log_ids_unique_and_capped(monkeypatch):
+    monkeypatch.setattr(storage.time, "time", lambda: 100)
+    log = RemovedSpamLog(CHAT_ID)
+    for i in range(storage.MAX_REMOVED_SPAM + 1):
+        log.add("user", str(i), "ads")
+    items = log.all()
+    assert len(items) == storage.MAX_REMOVED_SPAM
+    assert items[0].text == "1"
+    assert len({item.id for item in items}) == len(items)
+    assert log.get(items[-1].id).text == str(storage.MAX_REMOVED_SPAM)
+    assert log.get(1) is None
+
+
+def buttons(context):
+    markup = context.bot.send_message.await_args.kwargs["reply_markup"]
+    return [[b.callback_data for b in row] for row in markup.inline_keyboard]
+
+
+async def test_spam_removed_show(make_update, context):
+    RemovedSpamLog(CHAT_ID).add("Spammer", "buy", "ads")
+    [item] = RemovedSpamLog(CHAT_ID).all()
+    await commands.spam_removed_show(make_update("/spam_removed_show"), context)
+    context.bot.delete_message.assert_awaited_once_with(CHAT_ID, 1)
+    assert context.bot.send_message.await_args.args == (CHAT_ID, "Recently removed: 1")
+    assert buttons(context) == [
+        [f"spam_removed:show:{item.id}", f"spam_removed:example:{item.id}"],
+        ["spam_removed:close"],
+    ]
+    assert all(len(d.encode()) <= 64 for row in buttons(context) for d in row)
+
+
+async def test_spam_removed_show_empty(make_update, context):
+    context.bot.delete_message.side_effect = RuntimeError("no rights")
+    await commands.spam_removed_show(make_update("/spam_removed_show"), context)
+    assert context.bot.send_message.await_args.args == (CHAT_ID, "Nothing removed yet")
+    assert buttons(context) == [["spam_removed:close"]]
+
+
+@pytest.fixture
+def admin(context):
+    context.bot.get_chat_member = AsyncMock(
+        return_value=MagicMock(status="administrator")
+    )
+
+
+def alert(update):
+    query = update.callback_query
+    query.answer.assert_awaited_once()
+    return query.answer.await_args.args[0]
+
+
+async def test_button_show(admin, make_callback, context):
+    RemovedSpamLog(CHAT_ID).add("Spammer", "x" * 300, "ads")
+    [item] = RemovedSpamLog(CHAT_ID).all()
+    update = make_callback(f"spam_removed:show:{item.id}")
+    await commands.spam_removed_button(update, context)
+    text = alert(update)
+    assert text.startswith("Spammer: xxx") and len(text) == 200
+
+
+async def test_button_example(admin, make_callback, context):
+    RemovedSpamLog(CHAT_ID).add("Spammer", "buy", "ads")
+    [item] = RemovedSpamLog(CHAT_ID).all()
+    for reply in ["Saved as example", "Already in examples"]:
+        update = make_callback(f"spam_removed:example:{item.id}")
+        await commands.spam_removed_button(update, context)
+        assert alert(update) == reply
+    assert SpamExamples(CHAT_ID).all() == ["buy"]
+
+
+@pytest.mark.parametrize(
+    "data", ["spam_removed:show:1", "spam_removed:example:x", "spam_removed:show"]
+)
+async def test_button_unknown_id(admin, make_callback, context, data):
+    update = make_callback(data)
+    await commands.spam_removed_button(update, context)
+    assert alert(update) == "Message is no longer stored"
+
+
+async def test_button_close(admin, make_callback, context):
+    update = make_callback("spam_removed:close")
+    await commands.spam_removed_button(update, context)
+    context.bot.delete_message.assert_awaited_once_with(CHAT_ID, 9)
+    update.callback_query.answer.assert_awaited_once_with()
+
+
+async def test_button_non_admin(make_callback, context):
+    RemovedSpamLog(CHAT_ID).add("Spammer", "buy", "ads")
+    [item] = RemovedSpamLog(CHAT_ID).all()
+    context.bot.get_chat_member = AsyncMock(return_value=MagicMock(status="member"))
+    update = make_callback(f"spam_removed:example:{item.id}")
+    await commands.spam_removed_button(update, context)
+    update.callback_query.answer.assert_awaited_once_with(
+        "Only admins", show_alert=True
+    )
+    assert SpamExamples(CHAT_ID).all() == []
+
+
+async def test_report_failure_is_logged_not_raised(
+    newcomer, make_update, context, monkeypatch
+):
+    stub_classify(monkeypatch, spam_ai.Verdict(spam=True, reason="ads"))
+    context.bot.send_message.side_effect = RuntimeError("no rights")
+    await main.calculate_messages(make_update("buy"), context)
+    assert len(RemovedSpamLog(CHAT_ID).all()) == 1
+
+
+def test_readme_lists_every_command():
+    readme = (Path(__file__).parent.parent / "README.md").read_text()
+    for name in commands.COMMANDS:
+        assert f"\n{name} - " in readme
