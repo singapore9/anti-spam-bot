@@ -6,7 +6,7 @@ import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
 
 from bot import commands
-from bot import main
+from bot import handlers
 from bot import spam_ai
 from bot import storage
 from conftest import CHAT_ID, USER_ID, last_reply
@@ -241,7 +241,9 @@ async def test_members_added_as_newcomers_except_bots_and_banned(
         MagicMock(id=2, full_name="Robot", is_bot=True),
         MagicMock(id=3, full_name="evil one", is_bot=False),
     ]
-    await main.check_and_ban_new_members(make_update(new_chat_members=members), context)
+    await handlers.check_and_ban_new_members(
+        make_update(new_chat_members=members), context
+    )
     assert set(spam_filter.load().newcomers) == {"1"}
 
 
@@ -249,7 +251,7 @@ async def test_spam_from_newcomer_is_removed(
     newcomer, make_update, context, monkeypatch
 ):
     classify = stub_classify(monkeypatch, spam_ai.Verdict(spam=True, reason="secret"))
-    await main.calculate_messages(make_update("buy now"), context)
+    await handlers.calculate_messages(make_update("buy now"), context)
     classify.assert_awaited_once_with("buy now", ["ads"], [])
     context.bot.delete_message.assert_awaited_once_with(CHAT_ID, 1)
     text = context.bot.send_message.await_args.args[1]
@@ -263,7 +265,7 @@ async def test_spam_from_newcomer_is_removed(
 
 async def test_failed_verdict_keeps_check(newcomer, make_update, context, monkeypatch):
     stub_classify(monkeypatch, None)
-    await main.calculate_messages(make_update("hello"), context)
+    await handlers.calculate_messages(make_update("hello"), context)
     context.bot.delete_message.assert_not_awaited()
     checks_left = newcomer.load().newcomers[str(USER_ID)].checks_left
     assert checks_left == storage.NEWCOMER_CHECKS
@@ -271,7 +273,7 @@ async def test_failed_verdict_keeps_check(newcomer, make_update, context, monkey
 
 async def test_clean_verdict_uses_check(newcomer, make_update, context, monkeypatch):
     stub_classify(monkeypatch, spam_ai.Verdict(spam=False, reason="ok"))
-    await main.calculate_messages(make_update("hello"), context)
+    await handlers.calculate_messages(make_update("hello"), context)
     context.bot.delete_message.assert_not_awaited()
     checks_left = newcomer.load().newcomers[str(USER_ID)].checks_left
     assert checks_left == storage.NEWCOMER_CHECKS - 1
@@ -282,7 +284,7 @@ async def test_old_member_is_not_checked(
 ):
     SpamRules(CHAT_ID).add("ads")
     classify = stub_classify(monkeypatch, None)
-    await main.calculate_messages(make_update("buy now"), context)
+    await handlers.calculate_messages(make_update("buy now"), context)
     classify.assert_not_awaited()
 
 
@@ -291,7 +293,7 @@ async def test_repeat_phrase_skips_spam_check(
 ):
     greylist.add("buy", 5)
     classify = stub_classify(monkeypatch, None)
-    await main.calculate_messages(make_update("buy"), context)
+    await handlers.calculate_messages(make_update("buy"), context)
     classify.assert_not_awaited()
 
 
@@ -300,7 +302,7 @@ async def test_telegram_failure_is_logged_not_raised(
 ):
     stub_classify(monkeypatch, spam_ai.Verdict(spam=True, reason="ads"))
     context.bot.delete_message.side_effect = RuntimeError("no rights")
-    await main.calculate_messages(make_update("buy"), context)
+    await handlers.calculate_messages(make_update("buy"), context)
     assert RemovedSpamLog(CHAT_ID).all() == []
     context.bot.send_message.assert_not_awaited()
 
@@ -448,7 +450,7 @@ async def test_report_failure_is_logged_not_raised(
 ):
     stub_classify(monkeypatch, spam_ai.Verdict(spam=True, reason="ads"))
     context.bot.send_message.side_effect = RuntimeError("no rights")
-    await main.calculate_messages(make_update("buy"), context)
+    await handlers.calculate_messages(make_update("buy"), context)
     assert len(RemovedSpamLog(CHAT_ID).all()) == 1
 
 

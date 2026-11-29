@@ -3,30 +3,20 @@ import base64
 import hmac
 import json
 import logging
-import re
 
 from pydantic import BaseModel, Field
 from telegram import Update
 from telegram.ext import (
     ApplicationBuilder,
-    CallbackContext,
     CallbackQueryHandler,
-    MessageHandler,
     CommandHandler,
+    MessageHandler,
 )
 from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
-from bot.config import TELEGRAM_TOKEN, WEBHOOK_SECRET
 from bot.commands import CALLBACKS, COMMANDS
-from bot.storage import (
-    ChatUser,
-    Greylist,
-    RemovedSpamLog,
-    SpamFilter,
-    UserPatterns,
-    UserScore,
-)
-from bot import spam_ai
+from bot.config import TELEGRAM_TOKEN, WEBHOOK_SECRET
+from bot.handlers import filter_by_name_and_messages
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
@@ -34,100 +24,6 @@ logging.basicConfig(
 
 # Enable logging
 logger = logging.getLogger(__name__)
-
-
-async def check_and_ban_new_members(update: Update, context: CallbackContext) -> None:
-    chat_id = update.effective_message.chat_id
-    new_chat_members = update.effective_message.new_chat_members
-    block_user_patterns = UserPatterns(chat_id).all()
-    newcomers = []
-    for new_chat_member in new_chat_members:
-        member_id = new_chat_member.id
-        full_name = new_chat_member.full_name
-        try:
-            for pattern in block_user_patterns:
-                if re.fullmatch(pattern, full_name):
-                    await context.bot.ban_chat_member(
-                        chat_id=chat_id, user_id=member_id
-                    )
-                    await update.effective_message.reply_text(
-                        f"ban for you: {full_name}"
-                    )
-                    break
-            else:
-                if not new_chat_member.is_bot:
-                    newcomers.append(member_id)
-        except Exception as e:
-            await update.effective_message.reply_text(f"failed: {e}")
-    SpamFilter(chat_id).add_newcomers(newcomers)
-
-
-async def check_spam(update: Update, context: CallbackContext) -> None:
-    message = update.effective_message
-    user = message.from_user
-    spam_filter = SpamFilter(message.chat_id)
-    pending = spam_filter.pending_check(user.id)
-    if pending is None:
-        return
-    verdict = await spam_ai.classify(message.text or "", *pending)
-    if verdict is None:
-        return
-    spam_filter.use_check(user.id)
-    if not verdict.spam:
-        return
-    logger.info("Spam from %s: %s", user.id, verdict.reason)
-    try:
-        await context.bot.delete_message(message.chat_id, message.message_id)
-    except Exception:
-        logger.exception("Failed to delete spam message")
-        return
-    RemovedSpamLog(message.chat_id).add(
-        user.full_name, message.text or "", verdict.reason
-    )
-    try:
-        await context.bot.send_message(
-            message.chat_id, f"Removed a spam message from {user.full_name}"
-        )
-    except Exception:
-        logger.exception("Failed to report removed spam")
-
-
-async def calculate_messages(update: Update, context: CallbackContext) -> None:
-    text = update.effective_message.text or ""
-    chat_id = update.effective_message.chat_id
-    user_id = update.effective_message.from_user.id
-    user = ChatUser(chat_id, user_id)
-
-    text_like_pattern = False
-    score = user.score()
-    latest_pattern, count = score.phrase, score.count
-    grey_phrases_limits = Greylist(chat_id).limits()
-
-    for pattern, specific_limit in sorted(grey_phrases_limits.items()):
-        if re.fullmatch(pattern, text, re.IGNORECASE):
-            text_like_pattern = True
-            if latest_pattern != pattern:
-                count = 1
-            else:
-                count += 1
-
-            if specific_limit <= count:
-                await context.bot.ban_chat_member(chat_id=chat_id, user_id=user_id)
-                await update.effective_message.reply_text(
-                    f"I'm sorry (not). Your behaviour similar to spam-accounts, ban!"
-                )
-            user.set_score(UserScore(phrase=pattern, count=count))
-            break
-    if not text_like_pattern:
-        user.reset_score()
-        await check_spam(update, context)
-
-
-async def filter_by_name_and_messages(update: Update, context: CallbackContext) -> None:
-    if update.effective_message.new_chat_members:
-        await check_and_ban_new_members(update, context)
-    else:
-        await calculate_messages(update, context)
 
 
 def get_tg_application():
