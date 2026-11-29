@@ -1,7 +1,10 @@
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
+from telegram import Chat
 
 import commands
-from conftest import last_reply
+from conftest import CHAT_ID, last_reply
 
 
 @pytest.mark.parametrize(
@@ -17,6 +20,7 @@ from conftest import last_reply
         ("/greylist_phrase_add many spam", {}, "not a positive number"),
         ("/greylist_phrase_add 5", {}, "NUMBER and PHRASE"),
         ("/greylist_phrase_add", {}, "NUMBER and PHRASE"),
+        ("/greylist_phrase_add 2 buy (crypto", {}, "Invalid regex"),
     ],
 )
 async def test_greylist_phrase_add(greylist, make_update, context, text, stored, reply):
@@ -32,6 +36,7 @@ async def test_greylist_phrase_add(greylist, make_update, context, text, stored,
         (["/users_pattern_add"], "requires 1 argument"),
         ([r"/users_pattern_add \w+bot"], "was added"),
         ([r"/users_pattern_add \w+bot"] * 2, "already in list"),
+        (["/users_pattern_add ("], "Invalid regex"),
     ],
 )
 async def test_users_pattern_add(make_update, context, texts, reply):
@@ -56,3 +61,22 @@ async def test_add_show_remove_roundtrip(greylist, patterns, make_update, contex
     await run(commands.users_pattern_remove, r"/users_pattern_remove \d+")
     assert greylist.limits() == {}
     assert patterns.all() == []
+
+
+@pytest.mark.parametrize(
+    "status, sender_chat, stored",
+    [
+        ("member", None, []),
+        ("administrator", None, [".*"]),
+        ("left", Chat(id=CHAT_ID, type="supergroup"), [".*"]),
+        ("administrator", Chat(id=-200, type="channel"), []),
+    ],
+)
+async def test_commands_are_admin_only(
+    patterns, make_update, context, status, sender_chat, stored
+):
+    context.bot.get_chat_member = AsyncMock(return_value=MagicMock(status=status))
+    update = make_update("/users_pattern_add .*")
+    update.effective_message.sender_chat = sender_chat
+    await commands.COMMANDS["users_pattern_add"](update, context)
+    assert patterns.all() == stored

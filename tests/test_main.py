@@ -28,6 +28,24 @@ async def test_ban_when_phrase_repeats_up_to_limit(greylist, make_update, contex
     )
 
 
+async def test_mixed_case_phrase_uses_its_limit(greylist, make_update, context):
+    greylist.add("Buy Crypto", 2)
+
+    await send(make_update, context, "buy crypto", "buy crypto")
+    context.bot.ban_chat_member.assert_awaited_once_with(
+        chat_id=CHAT_ID, user_id=USER_ID
+    )
+
+
+async def test_regex_phrase_bans(greylist, make_update, context):
+    greylist.add(r"buy.*crypto", 2)
+
+    await send(make_update, context, "Buy cheap crypto", "buy more crypto")
+    context.bot.ban_chat_member.assert_awaited_once_with(
+        chat_id=CHAT_ID, user_id=USER_ID
+    )
+
+
 async def test_switching_phrase_resets_count(greylist, user, make_update, context):
     greylist.add("a", 2)
     greylist.add("b", 2)
@@ -45,6 +63,14 @@ async def test_unrelated_message_clears_count(greylist, user, make_update, conte
     assert user.score() == UserScore(phrase="spam", count=1)
 
 
+async def test_counting_phrase_sends_no_replies(greylist, make_update, context):
+    greylist.add("spam", 3)
+
+    for update in (make_update("spam"), make_update("spam")):
+        await main.calculate_messages(update, context)
+        update.message.reply_text.assert_not_awaited()
+
+
 async def test_new_member_matching_pattern_is_banned(patterns, make_update, context):
     patterns.add(r"Spam.*")
     members = [
@@ -56,9 +82,16 @@ async def test_new_member_matching_pattern_is_banned(patterns, make_update, cont
     context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="known bug: TEXT & ~COMMAND filter drops join messages"
-)
+async def test_new_member_is_banned_even_if_reply_fails(patterns, make_update, context):
+    patterns.add(r"Spam.*")
+    update = make_update(new_chat_members=[MagicMock(id=7, full_name="Spam Bot")])
+    update.effective_message.reply_text.side_effect = RuntimeError("flood")
+
+    with pytest.raises(RuntimeError):
+        await main.check_and_ban_new_members(update, context)
+    context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
+
+
 def test_join_message_reaches_message_handler():
     message = Message(
         message_id=1,
@@ -70,6 +103,16 @@ def test_join_message_reaches_message_handler():
     assert handler.check_update(Update(update_id=1, message=message))
 
 
+async def test_join_does_not_reset_phrase_count(greylist, make_update, context):
+    greylist.add("spam", 2)
+    join = make_update(new_chat_members=[MagicMock(id=7, full_name="Alice")])
+    for update in (make_update("spam"), join, make_update("spam")):
+        await main.filter_by_name_and_messages(update, context)
+    context.bot.ban_chat_member.assert_awaited_once_with(
+        chat_id=CHAT_ID, user_id=USER_ID
+    )
+
+
 @pytest.fixture
 def process(monkeypatch):
     mock = AsyncMock()
@@ -78,15 +121,17 @@ def process(monkeypatch):
 
 
 PAYLOAD = {"update_id": 1}
+HEADERS = {"x-telegram-bot-api-secret-token": "secret"}
 
 
 @pytest.mark.parametrize(
     "event",
     [
-        {"body": json.dumps(PAYLOAD)},
+        {"body": json.dumps(PAYLOAD), "headers": HEADERS},
         {
             "body": base64.b64encode(json.dumps(PAYLOAD).encode()).decode(),
             "isBase64Encoded": True,
+            "headers": HEADERS,
         },
     ],
     ids=["plain", "base64"],
@@ -99,9 +144,9 @@ def test_handler_decodes_body(process, event):
 @pytest.mark.parametrize(
     "event",
     [
-        {"body": "not json"},
-        {"body": 123},
-        {"body": "e30=", "isBase64Encoded": "maybe"},
+        {"body": "not json", "headers": HEADERS},
+        {"body": 123, "headers": HEADERS},
+        {"body": "e30=", "isBase64Encoded": "maybe", "headers": HEADERS},
     ],
     ids=["bad-json", "non-string-body", "bad-flag"],
 )
@@ -112,11 +157,25 @@ def test_handler_answers_200_on_malformed_event(process, event):
 
 def test_handler_ignores_unrelated_event_fields(process):
     main.lambda_handler(
-        {"body": "{}", "headers": {"x": "y"}, "requestContext": {}}, None
+        {"body": "{}", "headers": {**HEADERS, "x": "y"}, "requestContext": {}}, None
     )
     process.assert_awaited_once_with({})
 
 
 def test_handler_answers_200_when_processing_fails(process):
     process.side_effect = RuntimeError("telegram down")
-    assert main.lambda_handler({"body": "{}"}, None) == {"statusCode": 200}
+    assert main.lambda_handler({"body": "{}", "headers": HEADERS}, None) == {
+        "statusCode": 200
+    }
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"x-telegram-bot-api-secret-token": "wrong"}],
+    ids=["missing", "wrong"],
+)
+def test_handler_rejects_bad_secret_token(process, headers):
+    assert main.lambda_handler({"body": "{}", "headers": headers}, None) == {
+        "statusCode": 200
+    }
+    process.assert_not_awaited()

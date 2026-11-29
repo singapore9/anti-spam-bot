@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hmac
 import json
 import logging
 import re
@@ -12,11 +13,11 @@ from telegram.ext import (
     MessageHandler,
     CommandHandler,
 )
-from telegram.ext.filters import TEXT, COMMAND
+from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
-from config import TELEGRAM_TOKEN
+from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
 from commands import COMMANDS
-from storage import DEFAULT_LIMIT, ChatUser, Greylist, UserPatterns, UserScore
+from storage import ChatUser, Greylist, UserPatterns, UserScore
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
@@ -36,11 +37,11 @@ async def check_and_ban_new_members(update: Update, context: CallbackContext) ->
         try:
             for pattern in block_user_patterns:
                 if re.fullmatch(pattern, full_name):
-                    await update.effective_message.reply_text(
-                        f"ban for you: {full_name}"
-                    )
                     await context.bot.ban_chat_member(
                         chat_id=chat_id, user_id=member_id
+                    )
+                    await update.effective_message.reply_text(
+                        f"ban for you: {full_name}"
                     )
                     break
         except Exception as e:
@@ -48,8 +49,7 @@ async def check_and_ban_new_members(update: Update, context: CallbackContext) ->
 
 
 async def calculate_messages(update: Update, context: CallbackContext) -> None:
-    text = update.effective_message.text
-    text_lower = (text or "").lower()
+    text = update.effective_message.text or ""
     chat_id = update.effective_message.chat_id
     user_id = update.effective_message.from_user.id
     user = ChatUser(chat_id, user_id)
@@ -58,55 +58,40 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
     score = user.score()
     latest_pattern, count = score.phrase, score.count
     grey_phrases_limits = Greylist(chat_id).limits()
-    grey_phrases = list(grey_phrases_limits)
 
-    for pattern in grey_phrases:
-        pattern_lower = pattern.lower()
-        await update.effective_message.reply_text(
-            f"We are checking this message ({text_lower}) with pattern: {pattern_lower}"
-        )
-        if text_lower == pattern_lower:
+    for pattern, specific_limit in sorted(grey_phrases_limits.items()):
+        if re.fullmatch(pattern, text, re.IGNORECASE):
             text_like_pattern = True
-            specific_limit = grey_phrases_limits.get(pattern_lower, DEFAULT_LIMIT)
-
-            await update.effective_message.reply_text(
-                f"Limits: {grey_phrases_limits} ({specific_limit}), your score was: {count} ({type(count)}). Be careful!"
-            )
-            await update.effective_message.reply_text(
-                f"Latest phrase: {latest_pattern}, pattern: {pattern_lower}"
-            )
-
-            if latest_pattern != pattern_lower:
+            if latest_pattern != pattern:
                 count = 1
             else:
                 count += 1
-
-            if count > 1:
-                await update.effective_message.reply_text(
-                    f"1st step of refreshing info about you"
-                )
-                user.reset_score()
 
             if specific_limit <= count:
                 await context.bot.ban_chat_member(chat_id=chat_id, user_id=user_id)
                 await update.effective_message.reply_text(
                     f"I'm sorry (not). Your behaviour similar to spam-accounts, ban!"
                 )
-            user.set_score(UserScore(phrase=pattern_lower, count=count))
+            user.set_score(UserScore(phrase=pattern, count=count))
             break
     if not text_like_pattern:
         user.reset_score()
 
 
 async def filter_by_name_and_messages(update: Update, context: CallbackContext) -> None:
-    await check_and_ban_new_members(update, context)
-    await calculate_messages(update, context)
+    if update.effective_message.new_chat_members:
+        await check_and_ban_new_members(update, context)
+    else:
+        await calculate_messages(update, context)
 
 
 def get_tg_application():
     tg_application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     tg_application.add_handler(
-        MessageHandler(filters=TEXT & ~COMMAND, callback=filter_by_name_and_messages)
+        MessageHandler(
+            filters=(TEXT & ~COMMAND) | StatusUpdate.NEW_CHAT_MEMBERS,
+            callback=filter_by_name_and_messages,
+        )
     )
     for name, callback in COMMANDS.items():
         tg_application.add_handler(CommandHandler(name, callback))
@@ -126,6 +111,7 @@ async def process(data: dict) -> None:
 
 class WebhookEvent(BaseModel):
     body: str = "{}"
+    headers: dict[str, str] = {}
     is_base64_encoded: bool = Field(False, alias="isBase64Encoded")
 
     @property
@@ -136,7 +122,11 @@ class WebhookEvent(BaseModel):
 
 def lambda_handler(event, context):
     try:
-        loop.run_until_complete(process(WebhookEvent.model_validate(event).payload))
+        webhook = WebhookEvent.model_validate(event)
+        token = webhook.headers.get("x-telegram-bot-api-secret-token", "")
+        if not hmac.compare_digest(token, WEBHOOK_SECRET):
+            raise PermissionError("Invalid webhook secret token")
+        loop.run_until_complete(process(webhook.payload))
     except Exception:
         # Always answer 200: Telegram retries non-2xx and would redeliver the same update.
         logger.exception("Webhook error")

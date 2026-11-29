@@ -5,8 +5,6 @@ from pydantic import BaseModel
 
 from config import TABLE_NAME
 
-DEFAULT_LIMIT = 5
-
 type AddedAt = str
 type NameRegex = str
 
@@ -59,7 +57,11 @@ class UserPatterns(ChatItem):
 
     def add(self, pattern):
         info = self.load()
-        info.block_user_patterns[str(int(time.time()))] = pattern
+        patterns = info.block_user_patterns
+        added_at = int(time.time())
+        while str(added_at) in patterns:
+            added_at += 1
+        patterns[str(added_at)] = pattern
         self.save(info)
 
     def remove(self, pattern):
