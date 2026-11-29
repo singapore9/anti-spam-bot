@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from telegram import Chat
 
-import commands
+from bot import commands
 from conftest import CHAT_ID, last_reply
 
 
@@ -20,6 +20,8 @@ from conftest import CHAT_ID, last_reply
         ("/repeat_phrase_add many spam", {}, "not a positive number"),
         ("/repeat_phrase_add 5", {}, "NUMBER and PHRASE"),
         ("/repeat_phrase_add", {}, "NUMBER and PHRASE"),
+        ("/repeat_phrase_add 03 spam", {"spam": 3}, "limit as 3 repeats"),
+        ("/repeat_phrase_add \u00b3 spam", {}, "not a positive number"),
         ("/repeat_phrase_add 2 buy (crypto", {}, "Invalid regex"),
     ],
 )
@@ -44,6 +46,15 @@ async def test_users_pattern_add(make_update, context, texts, reply):
         update = make_update(text)
         await commands.users_pattern_add(update, context)
     assert reply in last_reply(update)
+
+
+@pytest.mark.parametrize(
+    "command", [commands.users_pattern_remove, commands.greylist_phrase_remove]
+)
+async def test_remove_requires_argument(make_update, context, command):
+    update = make_update("/remove")
+    await command(update, context)
+    assert "requires 1 argument" in last_reply(update)
 
 
 async def test_add_show_remove_roundtrip(greylist, patterns, make_update, context):

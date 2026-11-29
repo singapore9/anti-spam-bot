@@ -1,9 +1,11 @@
+import time
+
 import pytest
 from pydantic import ValidationError
 
-import storage
+from bot import storage
 from conftest import CHAT_ID, USER_ID
-from storage import ChatItem, Greylist, UserScore
+from bot.storage import ChatItem, Greylist, UserScore
 
 
 def test_empty_chat_reads_and_deletes_are_safe(greylist, patterns, user, table):
@@ -77,7 +79,7 @@ def test_chats_are_isolated(greylist):
 
 
 def test_two_patterns_same_second(patterns, monkeypatch):
-    monkeypatch.setattr(storage.time, "time", lambda: 1)
+    monkeypatch.setattr(time, "time", lambda: 1)
     patterns.add("a")
     patterns.add("b")
     assert sorted(patterns.all()) == ["a", "b"]

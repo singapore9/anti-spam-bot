@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from telegram import Chat, Message, Update, User
 
-import main
-from storage import UserScore
+from bot import handlers, main
+from bot.storage import UserScore
 from conftest import CHAT_ID, USER_ID
 
 
 async def send(make_update, context, *texts):
     for text in texts:
-        await main.calculate_messages(make_update(text), context)
+        await handlers.calculate_messages(make_update(text), context)
 
 
 async def test_ban_when_phrase_repeats_up_to_limit(greylist, make_update, context):
@@ -67,7 +67,7 @@ async def test_counting_phrase_sends_no_replies(greylist, make_update, context):
     greylist.add("spam", 3)
 
     for update in (make_update("spam"), make_update("spam")):
-        await main.calculate_messages(update, context)
+        await handlers.calculate_messages(update, context)
         update.message.reply_text.assert_not_awaited()
 
 
@@ -78,7 +78,9 @@ async def test_new_member_matching_pattern_is_banned(patterns, make_update, cont
         MagicMock(id=8, full_name="Alice"),
     ]
 
-    await main.check_and_ban_new_members(make_update(new_chat_members=members), context)
+    await handlers.check_and_ban_new_members(
+        make_update(new_chat_members=members), context
+    )
     context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
 
 
@@ -88,7 +90,7 @@ async def test_new_member_is_banned_even_if_reply_fails(patterns, make_update, c
     update.effective_message.reply_text.side_effect = RuntimeError("flood")
 
     with pytest.raises(RuntimeError):
-        await main.check_and_ban_new_members(update, context)
+        await handlers.check_and_ban_new_members(update, context)
     context.bot.ban_chat_member.assert_awaited_once_with(chat_id=CHAT_ID, user_id=7)
 
 
@@ -107,7 +109,7 @@ async def test_join_does_not_reset_phrase_count(greylist, make_update, context):
     greylist.add("spam", 2)
     join = make_update(new_chat_members=[MagicMock(id=7, full_name="Alice")])
     for update in (make_update("spam"), join, make_update("spam")):
-        await main.filter_by_name_and_messages(update, context)
+        await handlers.filter_by_name_and_messages(update, context)
     context.bot.ban_chat_member.assert_awaited_once_with(
         chat_id=CHAT_ID, user_id=USER_ID
     )
