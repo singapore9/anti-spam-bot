@@ -400,7 +400,7 @@ async def test_button_show(admin, make_callback, context):
     RemovedSpamLog(CHAT_ID).add("Spammer", "x" * 300, "ads")
     [item] = RemovedSpamLog(CHAT_ID).all()
     update = make_callback(f"spam_removed:show:{item.id}")
-    await commands.spam_removed_button(update, context)
+    await commands.CALLBACKS["^spam_removed:"](update, context)
     text = alert(update)
     assert text.startswith("Spammer: xxx") and len(text) == 200
 
@@ -410,7 +410,7 @@ async def test_button_example(admin, make_callback, context):
     [item] = RemovedSpamLog(CHAT_ID).all()
     for reply in ["Saved as example", "Already in examples"]:
         update = make_callback(f"spam_removed:example:{item.id}")
-        await commands.spam_removed_button(update, context)
+        await commands.CALLBACKS["^spam_removed:"](update, context)
         assert alert(update) == reply
     assert SpamExamples(CHAT_ID).all() == ["buy"]
 
@@ -420,13 +420,13 @@ async def test_button_example(admin, make_callback, context):
 )
 async def test_button_unknown_id(admin, make_callback, context, data):
     update = make_callback(data)
-    await commands.spam_removed_button(update, context)
+    await commands.CALLBACKS["^spam_removed:"](update, context)
     assert alert(update) == "Message is no longer stored"
 
 
 async def test_button_close(admin, make_callback, context):
     update = make_callback("spam_removed:close")
-    await commands.spam_removed_button(update, context)
+    await commands.CALLBACKS["^spam_removed:"](update, context)
     context.bot.delete_message.assert_awaited_once_with(CHAT_ID, 9)
     update.callback_query.answer.assert_awaited_once_with()
 
@@ -436,7 +436,7 @@ async def test_button_non_admin(make_callback, context):
     [item] = RemovedSpamLog(CHAT_ID).all()
     context.bot.get_chat_member = AsyncMock(return_value=MagicMock(status="member"))
     update = make_callback(f"spam_removed:example:{item.id}")
-    await commands.spam_removed_button(update, context)
+    await commands.CALLBACKS["^spam_removed:"](update, context)
     update.callback_query.answer.assert_awaited_once_with(
         "Only admins", show_alert=True
     )

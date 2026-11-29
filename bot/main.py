@@ -17,7 +17,7 @@ from telegram.ext import (
 from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
 from bot.config import TELEGRAM_TOKEN, WEBHOOK_SECRET
-from bot.commands import COMMANDS, spam_removed_button
+from bot.commands import CALLBACKS, COMMANDS
 from bot.storage import (
     ChatUser,
     Greylist,
@@ -140,9 +140,8 @@ def get_tg_application():
     )
     for name, callback in COMMANDS.items():
         tg_application.add_handler(CommandHandler(name, callback))
-    tg_application.add_handler(
-        CallbackQueryHandler(spam_removed_button, pattern="^spam_removed:")
-    )
+    for pattern, callback in CALLBACKS.items():
+        tg_application.add_handler(CallbackQueryHandler(callback, pattern=pattern))
     return tg_application
 
 
