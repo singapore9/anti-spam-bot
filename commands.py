@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 async def users_pattern_show(update: Update, context: CallbackContext) -> None:
     patterns = UserPatterns(update.effective_message.chat_id)
-    user_id = update.effective_message.from_user.id
 
     user_patterns = patterns.all()
     user_patterns_str = "\n".join(
@@ -33,7 +32,6 @@ async def users_pattern_show(update: Update, context: CallbackContext) -> None:
 
 async def greylist_phrase_show(update: Update, context: CallbackContext) -> None:
     greylist = Greylist(update.effective_message.chat_id)
-    user_id = update.effective_message.from_user.id
 
     greylist_phrases = greylist.limits()
     greylist_phrases_str = "\n".join(
@@ -51,7 +49,6 @@ async def users_pattern_remove(update: Update, context: CallbackContext) -> None
     user_pattern = (
         (update.effective_message.text or "").strip().split(" ", maxsplit=1)[-1]
     )
-    user_id = update.effective_message.from_user.id
 
     if user_pattern:
         user_patterns = patterns.all()
@@ -66,7 +63,6 @@ async def users_pattern_remove(update: Update, context: CallbackContext) -> None
 async def greylist_phrase_remove(update: Update, context: CallbackContext) -> None:
     greylist = Greylist(update.effective_message.chat_id)
     phrase = (update.effective_message.text or "").strip().split(" ", maxsplit=1)[-1]
-    user_id = update.effective_message.from_user.id
 
     if phrase:
         greylist_phrases_with_limits = greylist.limits()
@@ -91,7 +87,6 @@ async def users_pattern_add(update: Update, context: CallbackContext) -> None:
     except re.error as e:
         await update.message.reply_text(f"Invalid regex: {e}")
         return
-    user_id = update.effective_message.from_user.id
 
     if user_pattern:
         user_patterns = patterns.all()
@@ -113,7 +108,6 @@ async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
     count_and_phrase = (
         (update.effective_message.text or "").strip().split(" ", maxsplit=1)[-1]
     )
-    user_id = update.effective_message.from_user.id
 
     if count_and_phrase:
         if len(count_and_phrase.split(" ", maxsplit=1)) != 2:
