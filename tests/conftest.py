@@ -63,21 +63,49 @@ def user():
 def context():
     ctx = MagicMock()
     ctx.bot.ban_chat_member = AsyncMock()
+    ctx.bot.delete_message = AsyncMock()
+    ctx.bot.send_message = AsyncMock()
     return ctx
 
 
 @pytest.fixture
 def make_update():
-    def make(text=None, new_chat_members=()):
+    def make(text=None, new_chat_members=(), reply_to_message=None):
         message = MagicMock(
             text=text,
             chat_id=CHAT_ID,
+            message_id=1,
             new_chat_members=list(new_chat_members),
             sender_chat=None,
+            reply_to_message=reply_to_message,
         )
         message.from_user.id = USER_ID
+        message.from_user.full_name = "Spam Bot"
         message.reply_text = AsyncMock()
-        return MagicMock(effective_message=message, message=message)
+        return MagicMock(
+            effective_message=message,
+            message=message,
+            effective_user=message.from_user,
+            effective_chat=MagicMock(id=CHAT_ID),
+            callback_query=None,
+        )
+
+    return make
+
+
+@pytest.fixture
+def make_callback():
+    def make(data):
+        query = MagicMock(data=data)
+        query.message.chat_id = CHAT_ID
+        query.message.message_id = 9
+        query.answer = AsyncMock()
+        return MagicMock(
+            callback_query=query,
+            effective_message=query.message,
+            effective_user=MagicMock(id=USER_ID),
+            effective_chat=MagicMock(id=CHAT_ID),
+        )
 
     return make
 
