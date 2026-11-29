@@ -8,7 +8,7 @@ from botocore.exceptions import ClientError, ReadTimeoutError
 
 from bot import commands
 from bot import handlers
-from bot import spam_ai
+from bot.ai import spam as spam_ai
 from bot import storage
 from conftest import CHAT_ID, USER_ID, last_reply
 from bot.storage import (
