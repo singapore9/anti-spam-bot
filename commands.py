@@ -60,7 +60,9 @@ async def greylist_phrase_remove(update: Update, context: CallbackContext) -> No
         if phrase in greylist_phrases_with_limits:
             greylist.remove(phrase)
 
-    await update.message.reply_text(f'Phrase "{phrase}" was removed from greylist')
+    await update.message.reply_text(
+        f'Phrase "{phrase}" was removed from repeat phrases'
+    )
 
 
 async def users_pattern_add(update: Update, context: CallbackContext) -> None:
@@ -128,7 +130,7 @@ async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
                     return
                 greylist.add(phrase, count)
                 await update.message.reply_text(
-                    f'Phrase "{phrase}" was added into greylist with limit as {count} repeats.'
+                    f'Phrase "{phrase}" was added into repeat phrases with limit as {count} repeats.'
                 )
 
 
@@ -154,8 +156,8 @@ COMMANDS = {
         "users_pattern_add": users_pattern_add,
         "users_pattern_show": users_pattern_show,
         "users_pattern_remove": users_pattern_remove,
-        "greylist_phrase_add": greylist_phrase_add,
-        "greylist_phrase_show": greylist_phrase_show,
-        "greylist_phrase_remove": greylist_phrase_remove,
+        "repeat_phrase_add": greylist_phrase_add,
+        "repeat_phrase_show": greylist_phrase_show,
+        "repeat_phrase_remove": greylist_phrase_remove,
     }.items()
 }
