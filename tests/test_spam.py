@@ -344,7 +344,7 @@ async def test_classify_fails_open(monkeypatch, result, verdict):
     assert await spam_ai.classify("hi", ["rule"], []) == verdict
     request = converse.call_args.kwargs
     assert request["modelId"] == spam_ai.SPAM_MODEL
-    assert request["additionalModelRequestFields"]["output_config"] == {"effort": "low"}
+    assert "thinking" not in request.get("additionalModelRequestFields", {})
     assert "temperature" not in request["inferenceConfig"]
 
 

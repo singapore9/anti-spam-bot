@@ -34,7 +34,7 @@ agent = Agent(
     BedrockConverseModel(SPAM_MODEL, provider=BedrockProvider(bedrock_client=client)),
     output_type=Verdict,
     system_prompt=SYSTEM,
-    model_settings=BedrockModelSettings(max_tokens=1024, thinking="low"),
+    model_settings=BedrockModelSettings(max_tokens=1024),
     retries=1,
 )
 
