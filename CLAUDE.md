@@ -13,7 +13,8 @@ Setup/config steps for humans: see README.md.
 - Build Lambda image: `make build`
 - Run locally in Lambda emulator: `make run` (env: TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET, AWS_*)
 - Regenerate requirements.txt: `make freeze`, then remove `orjson` line.
-- Tests: `poetry run pytest` (tests/, external deps stubbed in tests/conftest.py). Monkeypatch module constants in the submodule that reads them (e.g. `bot.storage.spam.MAX_NEWCOMERS`), not the `bot.storage` re-export.- Format: `poetry run black .`. Hooks: `poetry run pre-commit install` once; `poetry run pre-commit run --all-files` to check all.
+- Tests: `poetry run pytest` (tests/, external deps stubbed in tests/conftest.py). Monkeypatch module constants in the submodule that reads them (e.g. `bot.storage.spam.MAX_NEWCOMERS`), not the `bot.storage` re-export.
+- Format: `poetry run black .`. Hooks: `poetry run pre-commit install` once; `poetry run pre-commit run --all-files` to check all.
 
 ## Layout
 All code lives in the `bot/` package (Lambda handler `bot.main.lambda_handler`).
