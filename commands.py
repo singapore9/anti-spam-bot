@@ -9,6 +9,7 @@ from storage import (
     MAX_SPAM_RULES,
     Greylist,
     SpamExamples,
+    SpamFilter,
     SpamRules,
     TextList,
     UserPatterns,
@@ -186,9 +187,21 @@ async def spam_rule_add(update: Update, context: CallbackContext) -> None:
         await update.message.reply_text("Rule saved")
 
 
+async def spam_filter_enable(update: Update, context: CallbackContext) -> None:
+    SpamFilter(update.effective_message.chat_id).set_enabled(True)
+    await update.message.reply_text("Spam filter: on")
+
+
+async def spam_filter_disable(update: Update, context: CallbackContext) -> None:
+    SpamFilter(update.effective_message.chat_id).set_enabled(False)
+    await update.message.reply_text("Spam filter: off")
+
+
 async def spam_rule_show(update: Update, context: CallbackContext) -> None:
-    rules = SpamRules(update.effective_message.chat_id).all()
-    await update.message.reply_text(f"Rules are:\n{numbered(rules)}")
+    chat_id = update.effective_message.chat_id
+    state = "on" if SpamFilter(chat_id).enabled() else "off"
+    rules = numbered(SpamRules(chat_id).all())
+    await update.message.reply_text(f"Spam filter: {state}\nRules are:\n{rules}")
 
 
 async def spam_rule_remove(update: Update, context: CallbackContext) -> None:
@@ -248,6 +261,8 @@ COMMANDS = {
         "repeat_phrase_add": greylist_phrase_add,
         "repeat_phrase_show": greylist_phrase_show,
         "repeat_phrase_remove": greylist_phrase_remove,
+        "spam_filter_enable": spam_filter_enable,
+        "spam_filter_disable": spam_filter_disable,
         "spam_rule_add": spam_rule_add,
         "spam_rule_show": spam_rule_show,
         "spam_rule_remove": spam_rule_remove,

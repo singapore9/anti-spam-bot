@@ -9,6 +9,10 @@ save groups/chats from spam-accounts.
 2. Has list of suspicious phrase regex patterns with limit for each of them.
    When account sends messages fully matching the same pattern (case-insensitive) the specified number of times in a row, it is banned.
    Any other message resets the counter.
+3. Optional spam filter (off by default): admins describe spam with free-text rules and examples.
+   The first messages of members who joined while the filter was on are checked by Claude on Amazon Bedrock.
+   Spam messages are deleted (no ban, to be safe with false positives).
+   Privacy: when the filter is on, newcomers' message text is sent to Amazon Bedrock.
 
 Settings are stored per chat.
 
@@ -30,8 +34,10 @@ users_pattern_remove - Remove full name pattern from list of blocked patterns. E
 repeat_phrase_add - Add phrase regex with its limit which will be blocked by bot. Example: /repeat_phrase_add 5 visit my .*channel
 repeat_phrase_show - Show already configured phrases with set limits which will be blocked by bot
 repeat_phrase_remove - Remove phrase from list of checked phrases. Example: /repeat_phrase_remove visit my .*channel
+spam_filter_enable - Turn on the spam filter for newcomers' first messages
+spam_filter_disable - Turn off the spam filter
 spam_rule_add - Add a spam rule in free text. Example: /spam_rule_add offers of paid work or crypto
-spam_rule_show - Show numbered spam rules
+spam_rule_show - Show spam filter state and numbered spam rules
 spam_rule_remove - Remove spam rule by its number. Example: /spam_rule_remove 2
 spam_example_add - Reply to a spam message to save it as an example (the message is deleted)
 spam_example_show - Show numbered spam examples
@@ -44,6 +50,10 @@ spam_example_remove - Remove spam example by its number. Example: /spam_example_
 - 2.3. Create Lambda function from container image with env vars **TELEGRAM_TOKEN**, **TABLE_NAME** and **WEBHOOK_SECRET**
   (1-256 chars `A-Za-z0-9_-`, e.g. `openssl rand -hex 32`).
   Its execution role needs `dynamodb:GetItem` and `dynamodb:PutItem` on the table.
+  Optional env **SPAM_MODEL** (default `anthropic.claude-haiku-5-5`). Some regions need an inference profile id
+  as SPAM_MODEL, e.g. `us.anthropic.claude-haiku-5-5`.
+  For the spam filter the role also needs `bedrock:InvokeModel` on the model (and on the inference profile if used).
+  Set the Lambda timeout to at least 30s.
 - 2.4. Add Function URL to the Lambda (auth type `NONE`), or put API Gateway HTTP API in front of it.
 
 ## How to Run:

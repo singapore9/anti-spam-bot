@@ -17,7 +17,8 @@ from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
 from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
 from commands import COMMANDS
-from storage import ChatUser, Greylist, UserPatterns, UserScore
+from storage import ChatUser, Greylist, SpamFilter, UserPatterns, UserScore
+import spam_ai
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
@@ -31,6 +32,7 @@ async def check_and_ban_new_members(update: Update, context: CallbackContext) ->
     chat_id = update.effective_message.chat_id
     new_chat_members = update.effective_message.new_chat_members
     block_user_patterns = UserPatterns(chat_id).all()
+    newcomers = []
     for new_chat_member in new_chat_members:
         member_id = new_chat_member.id
         full_name = new_chat_member.full_name
@@ -44,8 +46,35 @@ async def check_and_ban_new_members(update: Update, context: CallbackContext) ->
                         f"ban for you: {full_name}"
                     )
                     break
+            else:
+                if not new_chat_member.is_bot:
+                    newcomers.append(member_id)
         except Exception as e:
             await update.effective_message.reply_text(f"failed: {e}")
+    SpamFilter(chat_id).add_newcomers(newcomers)
+
+
+async def check_spam(update: Update, context: CallbackContext) -> None:
+    message = update.effective_message
+    user = message.from_user
+    spam_filter = SpamFilter(message.chat_id)
+    pending = spam_filter.pending_check(user.id)
+    if pending is None:
+        return
+    verdict = await spam_ai.classify(message.text or "", *pending)
+    if verdict is None:
+        return
+    spam_filter.use_check(user.id)
+    if not verdict.spam:
+        return
+    logger.info("Spam from %s: %s", user.id, verdict.reason)
+    try:
+        await context.bot.delete_message(message.chat_id, message.message_id)
+        await context.bot.send_message(
+            message.chat_id, f"Removed a spam message from {user.full_name}"
+        )
+    except Exception:
+        logger.exception("Failed to remove spam message")
 
 
 async def calculate_messages(update: Update, context: CallbackContext) -> None:
@@ -76,6 +105,7 @@ async def calculate_messages(update: Update, context: CallbackContext) -> None:
             break
     if not text_like_pattern:
         user.reset_score()
+        await check_spam(update, context)
 
 
 async def filter_by_name_and_messages(update: Update, context: CallbackContext) -> None:

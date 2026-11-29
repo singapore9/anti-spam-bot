@@ -11,11 +11,18 @@ type NameRegex = str
 MAX_SPAM_RULES = 20
 MAX_SPAM_RULE_LEN = 500
 MAX_SPAM_EXAMPLES = 20
+NEWCOMER_CHECKS = 3
+MAX_NEWCOMERS = 1000
 
 
 class UserScore(BaseModel):
     phrase: str | None = None
     count: int = 0
+
+
+class Newcomer(BaseModel):
+    joined_at: int
+    checks_left: int
 
 
 class ChatInfo(BaseModel):
@@ -24,6 +31,8 @@ class ChatInfo(BaseModel):
     users: dict[str, UserScore] = {}
     spam_rules: list[str] = []
     spam_examples: list[str] = []
+    spam_filter_enabled: bool = False
+    newcomers: dict[str, Newcomer] = {}
 
 
 class ChatItem:
@@ -131,3 +140,49 @@ class SpamRules(TextList):
 class SpamExamples(TextList):
     field = "spam_examples"
     limit = MAX_SPAM_EXAMPLES
+
+
+class SpamFilter(ChatItem):
+    def enabled(self) -> bool:
+        return self.load().spam_filter_enabled
+
+    def set_enabled(self, enabled: bool) -> None:
+        info = self.load()
+        info.spam_filter_enabled = enabled
+        self.save(info)
+
+    def add_newcomers(self, user_ids: list[int]) -> None:
+        if not user_ids:
+            return
+        info = self.load()
+        if not info.spam_filter_enabled:
+            return
+        now = int(time.time())
+        for user_id in user_ids:
+            info.newcomers[str(user_id)] = Newcomer(
+                joined_at=now, checks_left=NEWCOMER_CHECKS
+            )
+        by_age = sorted(info.newcomers, key=lambda k: info.newcomers[k].joined_at)
+        for user_id in by_age[:-MAX_NEWCOMERS]:
+            del info.newcomers[user_id]
+        self.save(info)
+
+    def pending_check(self, user_id: int) -> tuple[list[str], list[str]] | None:
+        info = self.load()
+        if (
+            info.spam_filter_enabled
+            and str(user_id) in info.newcomers
+            and (info.spam_rules or info.spam_examples)
+        ):
+            return info.spam_rules, info.spam_examples
+        return None
+
+    def use_check(self, user_id: int) -> None:
+        info = self.load()
+        newcomer = info.newcomers.get(str(user_id))
+        if newcomer is None:
+            return
+        newcomer.checks_left -= 1
+        if newcomer.checks_left <= 0:
+            del info.newcomers[str(user_id)]
+        self.save(info)

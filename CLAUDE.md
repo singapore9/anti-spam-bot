@@ -6,7 +6,7 @@ Setup/config steps for humans: see README.md.
 ## Stack
 - Python 3.14
 - python-telegram-bot 22.x (async API).
-- boto3, pydantic. Deps managed by poetry; requirements.txt is generated (Lambda image installs from it).
+- boto3, pydantic, pydantic-ai-slim (Bedrock). Deps managed by poetry; requirements.txt is generated (Lambda image installs from it).
 
 ## Commands
 - Install: `poetry install`
@@ -17,10 +17,11 @@ Setup/config steps for humans: see README.md.
 - Format: `poetry run black .`. Hooks: `poetry run pre-commit install` once; `poetry run pre-commit run --all-files` to check all.
 
 ## Layout
-- main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases).
+- main.py: `lambda_handler` (Function URL / API Gateway event), handlers (ban new members by name regex; count repeated phrases; `check_spam` for newcomers).
 - commands.py: admin commands; names only in `COMMANDS` dict (main.py registers from it).
-- storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser`, `SpamRules`, `SpamExamples` (base `ChatItem` loads/saves the chat item; `TextList` is the base for numbered text lists). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`, spam_rules, spam_examples).
-- config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET). Read env only here.
+- storage.py: all DB access via `Greylist`, `UserPatterns`, `ChatUser`, `SpamRules`, `SpamExamples`, `SpamFilter` (base `ChatItem` loads/saves the chat item; `TextList` is the base for numbered text lists). One DynamoDB item per chat, key `chat` = `<chat_id>`, typed as `ChatInfo` (greylist, block_user_patterns, users: `UserScore`, spam_rules, spam_examples, spam_filter_enabled, newcomers: `Newcomer`).
+- spam_ai.py: `classify` newcomer messages with Claude on Bedrock (PydanticAI `Agent` over a boto3 `bedrock-runtime` client, Converse API, output typed as `Verdict`); fails open (returns None).
+- config.py: all env vars (TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET, SPAM_MODEL). Read env only here.
 
 ## Gotchas
 - Importing storage.py creates boto3 table at import time; needs AWS region in env.
@@ -37,7 +38,7 @@ Setup/config steps for humans: see README.md.
 
 ## Deploy (AWS Lambda)
 1. `make build`, push image to ECR, update Lambda to new image.
-2. Lambda env: TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET (also setWebhook secret_token). Role: dynamodb GetItem/PutItem on table.
+2. Lambda env: TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET (also setWebhook secret_token), optional SPAM_MODEL. Role: dynamodb GetItem/PutItem on table, bedrock:InvokeModel on the model. Timeout >= 30s.
 3. Webhook URL = Lambda Function URL. See README "How to Run".
 
 ## Commit messages

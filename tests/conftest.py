@@ -64,6 +64,7 @@ def context():
     ctx = MagicMock()
     ctx.bot.ban_chat_member = AsyncMock()
     ctx.bot.delete_message = AsyncMock()
+    ctx.bot.send_message = AsyncMock()
     return ctx
 
 
@@ -73,11 +74,13 @@ def make_update():
         message = MagicMock(
             text=text,
             chat_id=CHAT_ID,
+            message_id=1,
             new_chat_members=list(new_chat_members),
             sender_chat=None,
             reply_to_message=reply_to_message,
         )
         message.from_user.id = USER_ID
+        message.from_user.full_name = "Spam Bot"
         message.reply_text = AsyncMock()
         return MagicMock(effective_message=message, message=message)
 
