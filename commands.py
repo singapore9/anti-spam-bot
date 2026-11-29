@@ -19,131 +19,93 @@ from storage import (
 logger = logging.getLogger(__name__)
 
 
+def command_arg(update: Update) -> str:
+    parts = (update.effective_message.text or "").split(maxsplit=1)
+    return parts[1].strip() if len(parts) == 2 else ""
+
+
 async def users_pattern_show(update: Update, context: CallbackContext) -> None:
-    patterns = UserPatterns(update.effective_message.chat_id)
-
-    user_patterns = patterns.all()
-    user_patterns_str = "\n".join(
-        [f"...({user_pattern})..." for user_pattern in user_patterns]
-    )
-
-    await update.message.reply_text(f"Patterns are:\n{user_patterns_str}")
+    patterns = UserPatterns(update.effective_message.chat_id).all()
+    lines = "\n".join(f"...({pattern})..." for pattern in patterns)
+    await update.message.reply_text(f"Patterns are:\n{lines}")
 
 
 async def greylist_phrase_show(update: Update, context: CallbackContext) -> None:
-    greylist = Greylist(update.effective_message.chat_id)
-
-    greylist_phrases = greylist.limits()
-    greylist_phrases_str = "\n".join(
-        [
-            f"...({greylist_phrase}) for {limit} times..."
-            for greylist_phrase, limit in greylist_phrases.items()
-        ]
+    limits = Greylist(update.effective_message.chat_id).limits()
+    lines = "\n".join(
+        f"...({phrase}) for {limit} times..." for phrase, limit in limits.items()
     )
-
-    await update.message.reply_text(f"Phrases are:\n{greylist_phrases_str}")
+    await update.message.reply_text(f"Phrases are:\n{lines}")
 
 
 async def users_pattern_remove(update: Update, context: CallbackContext) -> None:
-    patterns = UserPatterns(update.effective_message.chat_id)
-    user_pattern = (
-        (update.effective_message.text or "").strip().split(" ", maxsplit=1)[-1]
-    )
-
-    if user_pattern:
-        user_patterns = patterns.all()
-        if user_pattern in user_patterns:
-            patterns.remove(user_pattern)
-
+    pattern = command_arg(update)
+    if not pattern:
+        await update.message.reply_text("This command requires 1 argument")
+        return
+    UserPatterns(update.effective_message.chat_id).remove(pattern)
     await update.message.reply_text(
-        f'Pattern "{user_pattern}" was removed from list of blocked usernames'
+        f'Pattern "{pattern}" was removed from list of blocked usernames'
     )
 
 
 async def greylist_phrase_remove(update: Update, context: CallbackContext) -> None:
-    greylist = Greylist(update.effective_message.chat_id)
-    phrase = (update.effective_message.text or "").strip().split(" ", maxsplit=1)[-1]
-
-    if phrase:
-        greylist_phrases_with_limits = greylist.limits()
-        if phrase in greylist_phrases_with_limits:
-            greylist.remove(phrase)
-
+    phrase = command_arg(update)
+    if not phrase:
+        await update.message.reply_text("This command requires 1 argument")
+        return
+    Greylist(update.effective_message.chat_id).remove(phrase)
     await update.message.reply_text(
         f'Phrase "{phrase}" was removed from repeat phrases'
     )
 
 
 async def users_pattern_add(update: Update, context: CallbackContext) -> None:
-    patterns = UserPatterns(update.effective_message.chat_id)
-    command_args = (update.effective_message.text or "").strip().split(" ", maxsplit=1)
-    if len(command_args) == 1:
-        await update.message.reply_text(f"This command requires 1 argument")
+    pattern = command_arg(update)
+    if not pattern:
+        await update.message.reply_text("This command requires 1 argument")
         return
-
-    user_pattern = command_args[-1]
     try:
-        re.compile(user_pattern)
+        re.compile(pattern)
     except re.error as e:
         await update.message.reply_text(f"Invalid regex: {e}")
         return
-
-    if user_pattern:
-        user_patterns = patterns.all()
-        if user_pattern in user_patterns:
-            await update.message.reply_text(
-                f'Pattern "{user_pattern}" is already in list of blocked usernames'
-            )
-        else:
-            patterns.add(user_pattern)
-            await update.message.reply_text(
-                f'Pattern "{user_pattern}" was added in list of blocked usernames'
-            )
-    else:
-        await update.message.reply_text(f"Can't read pattern from command call")
+    patterns = UserPatterns(update.effective_message.chat_id)
+    if pattern in patterns.all():
+        await update.message.reply_text(
+            f'Pattern "{pattern}" is already in list of blocked usernames'
+        )
+        return
+    patterns.add(pattern)
+    await update.message.reply_text(
+        f'Pattern "{pattern}" was added in list of blocked usernames'
+    )
 
 
 async def greylist_phrase_add(update: Update, context: CallbackContext) -> None:
-    greylist = Greylist(update.effective_message.chat_id)
-    count_and_phrase = (
-        (update.effective_message.text or "").strip().split(" ", maxsplit=1)[-1]
+    count, _, phrase = command_arg(update).partition(" ")
+    phrase = phrase.strip()
+    if not phrase:
+        await update.message.reply_text(
+            "Command should be called with NUMBER and PHRASE.\n"
+            "For example: /command 12 buy crypto"
+        )
+        return
+    limit = int(count) if count.isdecimal() else 0
+    if limit < 1:
+        await update.message.reply_text(
+            "1st argument of command is not a positive number"
+        )
+        return
+    try:
+        re.compile(phrase)
+    except re.error as e:
+        await update.message.reply_text(f"Invalid regex: {e}")
+        return
+    Greylist(update.effective_message.chat_id).add(phrase, limit)
+    await update.message.reply_text(
+        f'Phrase "{phrase}" was added into repeat phrases with limit as {limit} repeats.'
     )
-
-    if count_and_phrase:
-        if len(count_and_phrase.split(" ", maxsplit=1)) != 2:
-            await update.message.reply_text(
-                f"Command should be called with NUMBER and PHRASE.\n"
-                f"For example: /command 12 buy crypto"
-            )
-        else:
-            count, phrase = count_and_phrase.split(" ", maxsplit=1)
-            try:
-                count = int(count)
-                if count < 1:
-                    raise ValueError("...not positive ")
-            except ValueError:
-                count = -1
-                await update.message.reply_text(
-                    "1st argument of command is not a positive number"
-                )
-            phrase = phrase.strip()
-            if not phrase:
-                await update.message.reply_text("2nd argument of command is empty")
-            if count > 0 and phrase:
-                try:
-                    re.compile(phrase)
-                except re.error as e:
-                    await update.message.reply_text(f"Invalid regex: {e}")
-                    return
-                greylist.add(phrase, count)
-                await update.message.reply_text(
-                    f'Phrase "{phrase}" was added into repeat phrases with limit as {count} repeats.'
-                )
-
-
-def command_arg(update: Update) -> str:
-    parts = (update.effective_message.text or "").split(maxsplit=1)
-    return parts[1].strip() if len(parts) == 2 else ""
 
 
 def truncate(text: str, width: int | None) -> str:
