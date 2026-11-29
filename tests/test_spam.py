@@ -5,12 +5,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
 
-import commands
-import main
-import spam_ai
-import storage
+from bot import commands
+from bot import main
+from bot import spam_ai
+from bot import storage
 from conftest import CHAT_ID, USER_ID, last_reply
-from storage import (
+from bot.storage import (
     RemovedSpamLog,
     SpamExamples,
     SpamFilter,

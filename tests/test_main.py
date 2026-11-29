@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from telegram import Chat, Message, Update, User
 
-import main
-from storage import UserScore
+from bot import main
+from bot.storage import UserScore
 from conftest import CHAT_ID, USER_ID
 
 

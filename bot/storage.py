@@ -3,7 +3,7 @@ import time
 import boto3
 from pydantic import BaseModel
 
-from config import TABLE_NAME
+from bot.config import TABLE_NAME
 
 type AddedAt = str
 type NameRegex = str

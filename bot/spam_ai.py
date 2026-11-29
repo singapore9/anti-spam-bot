@@ -7,7 +7,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models.bedrock import BedrockConverseModel, BedrockModelSettings
 from pydantic_ai.providers.bedrock import BedrockProvider
 
-from config import SPAM_MODEL
+from bot.config import SPAM_MODEL
 
 logger = logging.getLogger(__name__)
 

@@ -16,9 +16,9 @@ from telegram.ext import (
 )
 from telegram.ext.filters import COMMAND, TEXT, StatusUpdate
 
-from config import TELEGRAM_TOKEN, WEBHOOK_SECRET
-from commands import COMMANDS, spam_removed_button
-from storage import (
+from bot.config import TELEGRAM_TOKEN, WEBHOOK_SECRET
+from bot.commands import COMMANDS, spam_removed_button
+from bot.storage import (
     ChatUser,
     Greylist,
     RemovedSpamLog,
@@ -26,7 +26,7 @@ from storage import (
     UserPatterns,
     UserScore,
 )
-import spam_ai
+from bot import spam_ai
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO

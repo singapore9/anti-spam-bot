@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from telegram import Chat
 
-import commands
+from bot import commands
 from conftest import CHAT_ID, last_reply
 
 

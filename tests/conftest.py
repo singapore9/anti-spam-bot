@@ -10,7 +10,7 @@ os.environ.setdefault("WEBHOOK_SECRET", "secret")
 
 import pytest  # noqa: E402
 
-from storage import ChatItem, ChatUser, Greylist, UserPatterns  # noqa: E402
+from bot.storage import ChatItem, ChatUser, Greylist, UserPatterns  # noqa: E402
 
 CHAT_ID, USER_ID = -100, 42
 

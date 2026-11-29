@@ -4,7 +4,7 @@ import re
 from telegram import ChatMember, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import CallbackContext
 
-from storage import (
+from bot.storage import (
     MAX_SPAM_RULE_LEN,
     MAX_SPAM_RULES,
     Greylist,
