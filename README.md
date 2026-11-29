@@ -58,12 +58,13 @@ spam_removed_show - Show recently removed spam messages with buttons
   For the spam filter the role also needs `bedrock:InvokeModel` on the model (and on the inference profile if used).
   Set the Lambda timeout to at least 30s.
 - 2.4. Add Function URL to the Lambda (auth type `NONE`), or put API Gateway HTTP API in front of it.
+- 2.5. Auto-deploy from GitHub: every push to `master` runs all pre-commit hooks then updates the Lambda.
 
 ## How to Run:
 1. Add your bot into your group as administrator with permission to ban users and delete messages.
 2. Clone this repo to your machine.
 3. Install dependencies: `poetry install`.
-4. Build image: `make build`. Push it to ECR and point the Lambda to it.
+4. Push to `master`: GitHub Actions deploys it (see 2.5). Manual way: `make build`, push the image to ECR and point the Lambda to it.
    Local test with Lambda emulator: `make run` (needs TELEGRAM_TOKEN, TABLE_NAME, WEBHOOK_SECRET, AWS_* in env).
 5. Set the webhook to the Function URL:
    `https://api.telegram.org/bot<TELEGRAM_TOKEN>/setWebhook?url=<function-url>&secret_token=<WEBHOOK_SECRET>`
